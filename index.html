@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon LLM personnel — entraîné depuis zéro, sur mon PC</title>
+<meta name="description" content="Guide complet : construire un modèle de langage multimodal entraîné depuis zéro sur un PC personnel (AMD RX 7800 XT, Ubuntu + ROCm). Trajectoire par étapes : texte, vision, son, outils.">
+<style>
+:root{
+  --bg:#0d1117; --bg2:#11161f; --surface:#161c28; --surface2:#1b2334;
+  --text:#e8edf5; --muted:#9aa7bd; --faint:#6b788f;
+  --border:#26314a; --border2:#31405f;
+  --accent:#5b8cff; --accent2:#38d6c4; --violet:#a78bfa;
+  --green:#3fb97f; --amber:#e0a63c; --red:#e05c5c;
+  --shadow:0 10px 30px rgba(0,0,0,.45);
+  --radius:16px;
+}
+html[data-theme="light"]{
+  --bg:#f4f6fa; --bg2:#eef1f7; --surface:#ffffff; --surface2:#f2f5fb;
+  --text:#16202f; --muted:#4d5c73; --faint:#7c8aa0;
+  --border:#d7dfea; --border2:#bcccdf;
+  --accent:#2558e8; --accent2:#0a9c8c; --violet:#7c5cd6;
+  --green:#1d8a56; --amber:#b57f14; --red:#c23b3b;
+  --shadow:0 10px 26px rgba(30,50,90,.12);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.6;font-size:16.5px;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.25;margin:0}
+h2{font-size:1.75rem;letter-spacing:-.01em}
+h3{font-size:1.12rem}
+p{margin:.6em 0}
+.small{font-size:.9rem;color:var(--muted)}
+.muted{color:var(--muted)}
+code{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.08em .4em;font-size:.88em;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ---------- Top bar ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.topbar-in{display:flex;align-items:center;gap:14px;padding:10px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em}
+.logo svg{flex:none}
+.topbar nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.topbar nav a{color:var(--muted);text-decoration:none;font-size:.88rem;padding:6px 10px;border-radius:8px}
+.topbar nav a:hover{color:var(--text);background:var(--surface)}
+#themeBtn{margin-left:8px;background:var(--surface);color:var(--text);border:1px solid var(--border);
+  border-radius:9px;padding:6px 11px;cursor:pointer;font-size:.9rem}
+#themeBtn:hover{border-color:var(--border2)}
+@media(max-width:860px){.topbar nav{display:none}}
+
+/* ---------- Hero ---------- */
+.hero{padding:64px 0 40px;background:
+  radial-gradient(900px 420px at 15% -10%,rgba(91,140,255,.22),transparent 60%),
+  radial-gradient(700px 380px at 90% -20%,rgba(56,214,196,.16),transparent 60%),
+  linear-gradient(var(--bg2),var(--bg))}
+html[data-theme="light"] .hero{background:
+  radial-gradient(900px 420px at 15% -10%,rgba(37,88,232,.12),transparent 60%),
+  radial-gradient(700px 380px at 90% -20%,rgba(10,156,140,.10),transparent 60%),
+  linear-gradient(var(--bg2),var(--bg))}
+.hero h1{font-size:clamp(2.1rem,5.4vw,3.4rem);letter-spacing:-.02em;font-weight:850;max-width:16ch}
+.hero h1 .grad{background:linear-gradient(92deg,var(--accent),var(--accent2) 55%,var(--violet));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{font-size:clamp(1.05rem,2.2vw,1.3rem);color:var(--muted);max-width:62ch;margin-top:16px}
+.badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border2);
+  border-radius:999px;padding:8px 15px;font-weight:700;font-size:.93rem;box-shadow:var(--shadow)}
+.badge .dot{width:9px;height:9px;border-radius:50%;background:var(--accent2);flex:none}
+.badge b{color:var(--accent)}
+.hero-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:34px}
+@media(max-width:900px){.hero-cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.hero-cards{grid-template-columns:1fr 1fr}}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+.stat .num{font-size:1.65rem;font-weight:850;letter-spacing:-.02em}
+.stat .lbl{color:var(--muted);font-size:.86rem;margin-top:2px}
+.principle{margin-top:22px;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent2);
+  border-radius:12px;padding:14px 18px}
+.principle p{margin:0}
+
+/* ---------- Sections ---------- */
+section{padding:52px 0 8px}
+.sec-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:8px}
+.sec-ico{flex:none;width:46px;height:46px;border-radius:13px;background:var(--surface2);
+  border:1px solid var(--border2);display:flex;align-items:center;justify-content:center}
+.sec-sub{color:var(--muted);max-width:72ch}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px}
+.card h3{margin-bottom:6px}
+.card p{color:var(--muted)}
+.card p strong,.card li strong{color:var(--text)}
+ul.tight{margin:.5em 0;padding-left:1.15em;color:var(--muted)}
+ul.tight li{margin:.3em 0}
+.callout{border-radius:12px;padding:14px 18px;margin:16px 0;border:1px solid var(--border)}
+.callout p{margin:0}
+.callout.warn{background:color-mix(in srgb,var(--amber) 10%,var(--surface));border-color:color-mix(in srgb,var(--amber) 45%,var(--border))}
+.callout.bad{background:color-mix(in srgb,var(--red) 9%,var(--surface));border-color:color-mix(in srgb,var(--red) 42%,var(--border))}
+.callout.good{background:color-mix(in srgb,var(--green) 9%,var(--surface));border-color:color-mix(in srgb,var(--green) 42%,var(--border))}
+
+/* ---------- Frise des étapes ---------- */
+.timeline{position:relative;margin-top:26px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:3px;border-radius:3px;
+  background:linear-gradient(var(--accent),var(--accent2),var(--violet))}
+.step{position:relative;margin-bottom:18px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+.step::before{content:"";position:absolute;left:-28px;top:26px;width:15px;height:15px;border-radius:50%;
+  background:var(--bg);border:3.5px solid var(--accent)}
+.step.s-teal::before{border-color:var(--accent2)}.step.s-violet::before{border-color:var(--violet)}
+.step-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.step-num{font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.s-teal .step-num{color:var(--accent2)}.s-violet .step-num{color:var(--violet)}
+.step h3{font-size:1.25rem}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:.83rem;font-weight:700;
+  border-radius:999px;padding:5px 12px;border:1px solid}
+.pill.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 55%,var(--border));background:color-mix(in srgb,var(--green) 10%,transparent)}
+.pill.mid{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 55%,var(--border));background:color-mix(in srgb,var(--amber) 10%,transparent)}
+.step .produit{color:var(--muted);margin-top:8px}
+.step .produit strong{color:var(--text)}
+.step-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:.9rem;color:var(--muted)}
+.step-meta .m{display:inline-flex;align-items:center;gap:7px}
+.step-meta svg{flex:none}
+.bar{height:8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:12px}
+.bar>i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.bar.amber>i{background:linear-gradient(90deg,var(--amber),#e8c268)}
+.bar-lbl{display:flex;justify-content:space-between;font-size:.8rem;color:var(--faint);margin-top:5px}
+
+/* ---------- Jauges VRAM ---------- */
+.gauge-row{margin:14px 0}
+.gauge-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gauge-top .t{font-weight:700}
+.gauge-top .v{font-size:.88rem;color:var(--muted)}
+.gauge{height:14px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:6px}
+.gauge>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.gauge.amber>i{background:linear-gradient(90deg,var(--amber),#e8c268)}
+.gauge.red>i{background:linear-gradient(90deg,var(--red),#ef8a8a)}
+
+/* ---------- Tableaux ---------- */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:.94rem;min-width:560px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface2);font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+td.n,td:first-child{white-space:nowrap}
+.tag{display:inline-block;font-size:.76rem;font-weight:800;border-radius:6px;padding:2px 8px;letter-spacing:.03em}
+.tag.ok{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.tag.mid{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+.tag.bad{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+
+/* ---------- Schémas ---------- */
+.diagram{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;margin:18px 0;overflow-x:auto}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.diagram .cap{text-align:center;color:var(--faint);font-size:.86rem;margin-top:10px}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:16px 0}
+.flow .node{flex:1 1 150px;background:var(--surface);border:1px solid var(--border2);border-radius:13px;
+  padding:14px 16px;text-align:center}
+.flow .node .t{font-weight:800}
+.flow .node .d{font-size:.85rem;color:var(--muted);margin-top:3px}
+.flow .arr{display:flex;align-items:center;justify-content:center;padding:0 6px;color:var(--accent);font-size:1.3rem;font-weight:800}
+@media(max-width:700px){.flow{flex-direction:column}.flow .arr{transform:rotate(90deg);padding:4px 0}}
+
+/* ---------- Divers ---------- */
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}
+@media(max-width:900px){.kv{grid-template-columns:1fr}}
+.chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:.86rem;color:var(--muted)}
+.chip b{color:var(--text)}
+.checklist{list-style:none;margin:.6em 0;padding:0}
+.checklist li{padding:9px 0 9px 34px;position:relative;border-bottom:1px dashed var(--border);color:var(--muted)}
+.checklist li:last-child{border-bottom:none}
+.checklist li::before{content:"";position:absolute;left:2px;top:11px;width:18px;height:18px;border-radius:6px;
+  background:color-mix(in srgb,var(--green) 18%,transparent);border:1.5px solid var(--green)}
+.checklist li::after{content:"";position:absolute;left:8.5px;top:14.5px;width:5px;height:9px;
+  border:solid var(--green);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
+.checklist li strong{color:var(--text)}
+footer{margin-top:56px;border-top:1px solid var(--border);background:var(--bg2);padding:30px 0 40px}
+footer .sig{font-weight:700}
+footer p{color:var(--muted);font-size:.92rem}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.toc a{background:var(--surface);border:1px solid var(--border);color:var(--muted);text-decoration:none;
+  border-radius:999px;padding:6px 13px;font-size:.87rem}
+.toc a:hover{color:var(--text);border-color:var(--border2)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5.5" fill="#5b8cff"/><circle cx="8.6" cy="9.5" r="1.7" fill="#0d1117"/><circle cx="15.4" cy="9.5" r="1.7" fill="#0d1117"/><path d="M7.5 15.2c1.5 1.4 3 2 4.5 2s3-.6 4.5-2" stroke="#0d1117" stroke-width="1.9" stroke-linecap="round"/></svg>
+      Mon LLM personnel
+    </div>
+    <nav aria-label="Sommaire">
+      <a href="#etapes">Étapes</a><a href="#materiel">Matériel</a><a href="#architecture">Architecture</a>
+      <a href="#donnees">Données</a><a href="#multimodal">Multimodal</a><a href="#outils">Outils</a>
+      <a href="#minimind">MiniMind</a><a href="#evaluation">Évaluation</a>
+    </nav>
+    <button id="themeBtn" type="button" aria-label="Basculer clair / sombre">☾ / ☀</button>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <div class="wrap">
+    <h1>Un modèle de langage <span class="grad">entraîné depuis zéro</span>, sur mon propre PC</h1>
+    <p class="lead">Pas de fine-tuning d'un modèle téléchargé, pas de GPU loué : un modèle de langage
+      <strong>multimodal</strong> — texte, image, son et outils — construit étape par étape, entraîné à la maison,
+      compris de bout en bout, et fait pour tourner dans mon moteur d'inférence local, <strong>Orvoko</strong>.</p>
+
+    <div class="badges">
+      <span class="badge"><span class="dot"></span>AMD Radeon <b>RX 7800 XT · 16 Go</b></span>
+      <span class="badge"><span class="dot"></span><b>0 €</b>&nbsp;de location de GPU</span>
+      <span class="badge"><span class="dot"></span>Entraîné <b>depuis zéro</b></span>
+      <span class="badge"><span class="dot"></span>Ubuntu + <b>ROCm</b> + PyTorch</span>
+      <span class="badge"><span class="dot"></span>Export <b>GGUF → Orvoko</b></span>
+    </div>
+
+    <div class="hero-cards">
+      <div class="stat"><div class="num">40 M → 350 M</div><div class="lbl">Paramètres, de l'étape de preuve au cœur de cible</div></div>
+      <div class="stat"><div class="num">~1 h</div><div class="lbl">Pour prouver toute la chaîne (étape 0, sur la 7800 XT)</div></div>
+      <div class="stat"><div class="num">3–4 Md</div><div class="lbl">De tokens pour le premier vrai cœur (français, anglais, code)</div></div>
+      <div class="stat"><div class="num">2–3 €</div><div class="lbl">D'électricité pour un entraînement de 2 jours — le seul « coût »</div></div>
+    </div>
+
+    <div class="principle">
+      <p><strong>Le principe :</strong> on ne construit pas le modèle final d'un coup. On construit un escalier —
+      chaque marche est un modèle complet, testable, gardé intact — et on agrandit à fur et à mesure.
+      Règle d'or : on n'écrase jamais un modèle qui marche par un modèle « peut-être mieux ».</p>
+    </div>
+
+    <div class="toc">
+      <a href="#etapes">La trajectoire en 7 étapes</a>
+      <a href="#premiere-etape">La première étape concrète</a>
+      <a href="#limites">Les limites, dites plainement</a>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+
+<!-- ================= ÉTAPES ================= -->
+<section id="etapes">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5b8cff" stroke-width="2" stroke-linecap="round"><path d="M4 20h4v-6H4zM10 20h4V9h-4zM16 20h4V4h-4z"/></svg></div>
+    <div>
+      <h2>La trajectoire : 7 étapes, un escalier</h2>
+      <p class="sec-sub">Chaque étape produit quelque chose d'utilisable et peut être un point d'arrêt.
+      Les temps sont des ordres de grandeur sur la RX 7800 XT — ils seront recalés par le bench réel de l'étape 0.</p>
+    </div>
+  </div>
+
+  <div class="timeline">
+
+    <article class="step">
+      <div class="step-top"><span class="step-num">Étape 0</span><h3>Chaîne de bout en bout — le mini-modèle de preuve</h3>
+        <span class="pill ok">● Confortable</span></div>
+      <p class="produit"><strong>Produit :</strong> la preuve que tout fonctionne — données → entraînement → génération →
+        export GGUF → inférence dans Orvoko. Mini-modèle de <strong>~40 M de paramètres</strong> sur un petit corpus
+        (~200 M de tokens), plus la mesure de la vitesse réelle de la carte.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Entraînement ≈ 1 h (fourchette 0,5–2 h)</span>
+        <span class="m">VRAM ≈ 0,6 Go / 16 Go</span>
+      </div>
+      <div class="bar"><i style="width:4%"></i></div>
+      <div class="bar-lbl"><span>Empreinte mémoire vidéo</span><span>très à l'aise</span></div>
+    </article>
+
+    <article class="step">
+      <div class="step-top"><span class="step-num">Étape 1</span><h3>Cœur texte V1 — ~150 M de paramètres</h3>
+        <span class="pill ok">● Confortable</span></div>
+      <p class="produit"><strong>Produit :</strong> le premier vrai cœur — un modèle qui écrit du texte cohérent,
+        complète et résume simplement, sur <strong>3–4 milliards de tokens</strong> (français ~45 %, anglais ~40 %, code ~15 %).
+        Pas encore un assistant : il sait écrire, pas encore dialoguer.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>≈ 35–55 h, soit 1,5 à 2,5 jours en continu</span>
+        <span class="m">VRAM ≈ 2,4 Go / 16 Go (activations comprises)</span>
+      </div>
+      <div class="bar"><i style="width:15%"></i></div>
+      <div class="bar-lbl"><span>Empreinte mémoire vidéo</span><span>à l'aise</span></div>
+    </article>
+
+    <article class="step s-teal">
+      <div class="step-top"><span class="step-num">Étape 2</span><h3>Dialogue — SFT puis alignement léger (DPO)</h3>
+        <span class="pill ok">● Confortable</span></div>
+      <p class="produit"><strong>Produit :</strong> un <strong>assistant personnel</strong> qui répond aux questions et suit des
+        consignes simples, en français et en anglais. Le SFT l'entraîne sur des conversations et instructions ;
+        une passe de DPO (préférences) polit politesse, format et refus des demandes absurdes.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>≈ 3–8 h au total — une soirée</span>
+        <span class="m">Premier assistant complet = étapes 0 + 1 + 2, moins d'une semaine de calcul cumulé</span>
+      </div>
+      <div class="bar"><i style="width:15%"></i></div>
+      <div class="bar-lbl"><span>Base : le cœur V1 de l'étape 1</span><span>petits corpus de dialogue</span></div>
+    </article>
+
+    <article class="step s-teal">
+      <div class="step-top"><span class="step-num">Étape 3</span><h3>Croissance du cœur — ~350 M de paramètres</h3>
+        <span class="pill mid">● Lent — limite haute</span></div>
+      <p class="produit"><strong>Produit :</strong> un vrai petit modèle généraliste, nettement plus capable en raisonnement
+        et en code, sur <strong>6–10 milliards de tokens</strong>. Même tokenizer, même format de données, même code :
+        seule la configuration de taille change. Gradient checkpointing indispensable.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>≈ 8–14 jours en continu</span>
+        <span class="m">VRAM ≈ 5,6 Go / 16 Go (2,8 Go avec optimiseur 8-bit)</span>
+      </div>
+      <div class="bar amber"><i style="width:35%"></i></div>
+      <div class="bar-lbl"><span>Empreinte mémoire vidéo</span><span>tient, avec les réglages mémoire</span></div>
+    </article>
+
+    <article class="step s-violet">
+      <div class="step-top"><span class="step-num">Étape 4</span><h3>Vision — l'image branchée sur le cœur</h3>
+        <span class="pill mid">● Lent mais découpable</span></div>
+      <p class="produit"><strong>Produit :</strong> le modèle <strong>décrit une image</strong>, répond à des questions dessus
+        et lit des captures d'écran. Un encodeur de vision (type SigLIP) traduit l'image en « tokens » que le cœur
+        gelé lit comme du texte ; seul le connecteur apprend d'abord, puis une instruction visuelle partielle.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>≈ 2–5 jours (connecteur seul : quelques heures)</span>
+        <span class="m">Cœur texte gelé au début</span>
+      </div>
+      <div class="bar"><i style="width:30%"></i></div>
+      <div class="bar-lbl"><span>Il comprend les images — il n'en dessine pas</span><span>architecture type LLaVA</span></div>
+    </article>
+
+    <article class="step s-violet">
+      <div class="step-top"><span class="step-num">Étape 5</span><h3>Son — la parole branchée de la même façon</h3>
+        <span class="pill mid">● Lent mais découpable</span></div>
+      <p class="produit"><strong>Produit :</strong> le modèle <strong>comprend la parole</strong> — transcription et réponses
+        sur de l'audio. Un encodeur type Whisper convertit le son, un connecteur le projette, le cœur reçoit
+        « audio + question ». Données précieuses : Common Voice FR, libre et en français.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>≈ 2–5 jours</span>
+        <span class="m">La réponse vocale reste assurée par un TTS externe</span>
+      </div>
+      <div class="bar"><i style="width:30%"></i></div>
+      <div class="bar-lbl"><span>Il écoute et répond par texte</span><span>même principe que la vision</span></div>
+    </article>
+
+    <article class="step s-teal">
+      <div class="step-top"><span class="step-num">Étape 6</span><h3>Outils — les appels de fonctions</h3>
+        <span class="pill ok">● Confortable</span></div>
+      <p class="produit"><strong>Produit :</strong> le modèle <strong>appelle des outils au bon format JSON</strong>
+        (météo, calendrier, fichiers…), comme les assistants modernes — et sait aussi ne pas appeler d'outil
+        quand il n'en faut pas. C'est exactement le mécanisme que SOPHON utilise déjà avec les modèles externes ;
+        ici, c'est mon modèle qui apprend à le faire.</p>
+      <div class="step-meta">
+        <span class="m"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>≈ 3–10 h de SFT dédié</span>
+        <span class="m">Validation stricte du JSON avant toute exécution</span>
+      </div>
+      <div class="bar"><i style="width:18%"></i></div>
+      <div class="bar-lbl"><span>Le modèle propose, le code dispose</span><span>tokens spéciaux prévus dès l'étape 1</span></div>
+    </article>
+
+  </div>
+
+  <div class="callout bad">
+    <p><strong>Et le milliard de paramètres ?</strong> Il reste un horizon, pas une étape : un entraînement complet
+    d'un modèle de 1 B prendrait <strong>~2 à 3 mois en continu</strong> sur cette machine — et même sous-entraîné,
+    2–3 semaines pour un résultat médiocre. <strong>Le cœur de cible réaliste : 150 M d'abord, 350 M ensuite.</strong></p>
+  </div>
+  <p class="small">Le projet « complet » (étapes 0 à 6 avec le cœur 350 M) représente ~3 à 5 semaines de calcul cumulé,
+  étalées sur des mois de vie réelle. C'est le prix de la contrainte « mon matériel uniquement » : pas d'argent, mais de la patience.
+  Les entraînements se planifient comme des campagnes — lancement le soir ou le week-end, checkpoints toutes les ~30 minutes,
+  courbe de perte surveillée.</p>
+</section>
+
+<!-- ================= MATÉRIEL ================= -->
+<section id="materiel">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38d6c4" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+    <div>
+      <h2>Matériel &amp; voie logicielle</h2>
+      <p class="sec-sub">La contrainte est ferme : uniquement mon matériel, aucune location. Le coût en euros tombe à zéro
+      (à l'électricité près) — mais le temps devient la ressource rare. Tout le plan répond à une question :
+      qu'est-ce qui tient dans 16 Go de mémoire vidéo, et combien de temps ça prend ?</p>
+    </div>
+  </div>
+
+  <div class="grid g3">
+    <div class="card">
+      <h3>🖥️ Le PC — machine d'entraînement</h3>
+      <p><strong>AMD Radeon RX 7800 XT, 16 Go de VRAM</strong> (RDNA 3, « gfx1101 »), processeur Intel, 16 Go de RAM.
+      ~80 TFLOPS annoncés en demi-précision, ~20–30 TFLOPS utiles en entraînement réel sous ROCm.
+      Consommation ~260 W en charge.</p>
+    </div>
+    <div class="card">
+      <h3>🍎 Le Mac Apple Silicon — appoint</h3>
+      <p>Prototypes, tests de code et <strong>inférence des modèles finis</strong>. C'est là que les modèles
+      entraînés s'essaient au quotidien, sans mobiliser le PC.</p>
+    </div>
+    <div class="card">
+      <h3>🗄️ Le NAS Synology DS923+ — stockage</h3>
+      <p>Corpus tokenisés (~8 Go pour 4 milliards de tokens), checkpoints et exports GGUF.
+      <strong>Aucun calcul d'entraînement</strong> : il archive, il ne calcule pas.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Le choix structurant : Linux + ROCm</h3>
+  <p class="muted" style="max-width:74ch">PyTorch — l'outil d'entraînement — est d'abord pensé pour les cartes Nvidia (CUDA).
+  Pour AMD, l'équivalent s'appelle <strong style="color:var(--text)">ROCm</strong>. La question était : ROCm sous Windows, ou sous Linux ?
+  L'état des lieux, vérifié fin décembre 2026 dans la documentation AMD et PyTorch :</p>
+
+  <div class="grid g2">
+    <div class="card" style="border-color:color-mix(in srgb,var(--green) 45%,var(--border))">
+      <h3>✅ Voie principale — Ubuntu 24.04 + ROCm + PyTorch</h3>
+      <ul class="tight">
+        <li>La RX 7800 XT est <strong>officiellement supportée</strong> par ROCm sous Linux, Ubuntu 24.04 compris — aucune bidouille nécessaire.</li>
+        <li>PyTorch ROCm y est mature : installation en une commande pip, plein rendement de la carte.</li>
+        <li>Installé <strong>à côté de Windows</strong> (double démarrage ou disque dédié) : au démarrage, un menu choisit le système.</li>
+        <li><strong>Windows n'est ni modifié, ni ralenti, ni mis en danger</strong> — ses partitions ne sont pas touchées.</li>
+        <li>Le test de vérité tient en une ligne : <code>torch.cuda.is_available()</code> doit répondre <code>True</code> et afficher le nom de la carte (sous ROCm, PyTorch garde les noms d'API « cuda » — c'est normal).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>↩️ Repli seulement — Windows + DirectML</h3>
+      <ul class="tight">
+        <li>ROCm pour Windows est limité à <strong>PyTorch seul</strong> : le reste de l'écosystème reste Linux uniquement.</li>
+        <li><code>torch-directml</code> est resté bloqué à d'anciennes versions de PyTorch, il manque beaucoup d'opérations modernes.</li>
+        <li>Mesuré <strong>20 à 40 % plus lent</strong> que ROCm Linux à travail égal.</li>
+        <li>Gardé uniquement pour les toutes petites choses : valider un format, jouer avec le mini-modèle de l'étape 0.</li>
+        <li>WSL2 (Linux dans Windows) est aussi écarté : support ROCm plus étroit et plus de friction qu'un vrai Linux.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ARCHITECTURE ================= -->
+<section id="architecture">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></div>
+    <div>
+      <h2>Architecture du cœur texte</h2>
+      <p class="sec-sub">L'architecture standard des modèles modernes (famille Llama / Qwen), éprouvée et bien documentée :
+      un Transformer décodeur qui prédit le token suivant. Même tokenizer, même format de données, même code d'entraînement
+      de la V1 à la V2 — seule la configuration de taille change.</p>
+    </div>
+  </div>
+
+  <div class="diagram">
+    <svg viewBox="0 0 760 470" role="img" aria-label="Schéma d'un bloc Transformer : texte, tokenizer BPE, embeddings plus RoPE, bloc répété N fois (RMSNorm, attention GQA, RMSNorm, MLP SwiGLU), RMSNorm finale, sortie vers le token suivant">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill="#5b8cff"/>
+        </marker>
+      </defs>
+      <!-- entrée -->
+      <rect x="230" y="8" width="300" height="40" rx="10" fill="#1b2334" stroke="#31405f"/>
+      <text x="380" y="33" text-anchor="middle" fill="#e8edf5" font-size="14.5" font-weight="700">Texte — français · anglais · code</text>
+      <line x1="380" y1="48" x2="380" y2="64" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="230" y="66" width="300" height="40" rx="10" fill="#1b2334" stroke="#31405f"/>
+      <text x="380" y="91" text-anchor="middle" fill="#e8edf5" font-size="14.5" font-weight="700">Tokenizer BPE maison — 32 000 à 50 000 tokens</text>
+      <line x1="380" y1="106" x2="380" y2="122" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="230" y="124" width="300" height="40" rx="10" fill="#1b2334" stroke="#38d6c4"/>
+      <text x="380" y="149" text-anchor="middle" fill="#e8edf5" font-size="14.5" font-weight="700">Embeddings (partagés) + positions RoPE</text>
+      <line x1="380" y1="164" x2="380" y2="180" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <!-- bloc répété -->
+      <rect x="190" y="182" width="380" height="196" rx="14" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="7 5"/>
+      <text x="556" y="202" text-anchor="end" fill="#a78bfa" font-size="13.5" font-weight="800">× N couches</text>
+      <rect x="250" y="196" width="260" height="34" rx="9" fill="#161c28" stroke="#31405f"/>
+      <text x="380" y="218" text-anchor="middle" fill="#9aa7bd" font-size="13.5">RMSNorm</text>
+      <line x1="380" y1="230" x2="380" y2="244" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="250" y="246" width="260" height="40" rx="9" fill="#1b2334" stroke="#5b8cff"/>
+      <text x="380" y="271" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">Attention GQA + RoPE</text>
+      <line x1="380" y1="286" x2="380" y2="300" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="250" y="302" width="260" height="34" rx="9" fill="#161c28" stroke="#31405f"/>
+      <text x="380" y="324" text-anchor="middle" fill="#9aa7bd" font-size="13.5">RMSNorm</text>
+      <line x1="380" y1="336" x2="380" y2="350" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="250" y="352" width="260" height="40" rx="9" fill="#1b2334" stroke="#5b8cff"/>
+      <text x="380" y="377" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">MLP SwiGLU</text>
+      <!-- résiduel -->
+      <path d="M545 149 C 610 200, 610 330, 545 372" fill="none" stroke="#38d6c4" stroke-width="1.6" stroke-dasharray="4 4"/>
+      <text x="618" y="265" fill="#38d6c4" font-size="12.5" transform="rotate(90 618 265)" text-anchor="middle">connexions résiduelles</text>
+      <line x1="380" y1="392" x2="380" y2="408" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="230" y="410" width="300" height="44" rx="10" fill="#1b2334" stroke="#38d6c4"/>
+      <text x="380" y="437" text-anchor="middle" fill="#e8edf5" font-size="14.5" font-weight="700">RMSNorm finale → token suivant</text>
+    </svg>
+    <div class="cap">Un bloc Transformer du projet : l'attention GQA réduit la mémoire en génération (précieux pour tourner en local dans Orvoko),
+    RoPE gère les textes longs, SwiGLU est plus efficace à taille égale. Aucun biais dans les couches linéaires.</div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Le tokenizer, un vrai choix « depuis zéro »</h3>
+      <p>Un <strong>BPE entraîné par nous</strong> sur notre corpus (français + anglais + code),
+      <strong>32 000 à 50 000 tokens</strong> de vocabulaire. Objectif : que le français ne coûte pas 2× plus de tokens
+      que l'anglais, comme avec les tokenizers très anglophones. Les tokens spéciaux des outils
+      (<code>&lt;tool_call&gt;</code>…) y sont prévus <strong>dès l'étape 1</strong> — changer de tokenizer en cours de route
+      obligerait à tout réentraîner.</p>
+    </div>
+    <div class="card">
+      <h3>Taille ≠ qualité, si les données suivent</h3>
+      <p>La qualité dépend autant des données que de la taille : un modèle de 150 M bien entraîné bat un modèle
+      de 500 M mal nourri. Repère de Chinchilla : <strong>~20 tokens par paramètre</strong> pour un entraînement
+      « équilibré » (150 M → ~3 milliards de tokens). Les petits modèles récents sont souvent entraînés bien au-delà :
+      l'entraînement coûte du temps une fois, l'usage dure toujours.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Les tailles, recalées sur la machine</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Version</th><th>Paramètres</th><th>Largeur</th><th>Couches</th><th>Contexte</th><th>Rôle</th><th>Verdict sur la 7800 XT</th></tr></thead>
+      <tbody>
+        <tr><td>Mini (étape 0)</td><td class="n">~40 M</td><td class="n">512</td><td class="n">8</td><td class="n">1 024</td><td>Prouver la chaîne</td><td><span class="tag ok">Confortable</span></td></tr>
+        <tr><td><strong>V1 (étape 1)</strong></td><td class="n"><strong>~150 M</strong></td><td class="n">768</td><td class="n">12–16</td><td class="n">2 048</td><td><strong>Premier vrai cœur</strong></td><td><span class="tag ok">Confortable</span></td></tr>
+        <tr><td>V2 (étape 3)</td><td class="n">~350 M</td><td class="n">1 024</td><td class="n">24</td><td class="n">4 096</td><td>Modèle généraliste correct</td><td><span class="tag mid">Lent — limite haute</span></td></tr>
+        <tr><td>V3 (horizon)</td><td class="n">~1 B</td><td class="n">2 048</td><td class="n">16–24</td><td class="n">4 096–8 192</td><td>Plafond théorique</td><td><span class="tag bad">Déraisonnable</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:24px">Vivre avec 16 Go de mémoire vidéo</h3>
+  <p class="muted" style="max-width:74ch">L'entraînement stocke plus que le modèle : les gradients et les états de l'optimiseur
+  (AdamW garde deux accumulateurs pleine précision par paramètre). En précision mixte BF16 classique : <strong style="color:var(--text)">~16 octets
+  par paramètre</strong>, avant même les activations. Voici l'empreinte « poids + gradients + états » rapportée aux 16 Go de la carte :</p>
+
+  <div class="gauge-row">
+    <div class="gauge-top"><span class="t">40 M — mini-modèle</span><span class="v">~0,6 Go en classique · ~0,3 Go en optimiseur 8-bit</span></div>
+    <div class="gauge"><i style="width:4%"></i></div>
+  </div>
+  <div class="gauge-row">
+    <div class="gauge-top"><span class="t">150 M — cœur V1</span><span class="v">~2,4 Go en classique · ~1,2 Go en 8-bit</span></div>
+    <div class="gauge"><i style="width:15%"></i></div>
+  </div>
+  <div class="gauge-row">
+    <div class="gauge-top"><span class="t">350 M — cœur V2</span><span class="v">~5,6 Go en classique · ~2,8 Go en 8-bit</span></div>
+    <div class="gauge amber"><i style="width:35%"></i></div>
+  </div>
+  <div class="gauge-row">
+    <div class="gauge-top"><span class="t">1 B — horizon</span><span class="v">~16 Go en classique : saturé · ~6–8 Go en 8-bit + checkpointing, au prix de la lenteur</span></div>
+    <div class="gauge red"><i style="width:100%"></i></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>Les quatre réglages qui rendent ça possible</h3>
+      <ul class="tight">
+        <li><strong>Gradient checkpointing</strong> — les activations sont recalculées au lieu d'être gardées : énorme économie de VRAM, contre ~30 % de calcul en plus. Indispensable dès 350 M.</li>
+        <li><strong>Optimiseur 8-bit</strong> — les états d'AdamW stockés en 8 bits : empreinte presque divisée par deux. Support ROCm de bitsandbytes à valider à l'étape 0, AdamW classique en repli garanti.</li>
+        <li><strong>Accumulation de gradients</strong> — un gros lot « virtuel » (~0,5 M de tokens, nécessaire à la qualité) fait de petits lots réels qui tiennent en mémoire.</li>
+        <li><strong>Datasets memory-mappés</strong> — le pendant côté RAM (16 Go) : les données sont lues à la demande depuis le disque, jamais chargées en entier.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Réglages d'entraînement de départ (V1)</h3>
+      <ul class="tight">
+        <li>Précision <strong>BF16</strong>, attention <strong>SDPA</strong> intégrée à PyTorch (le paquet <code>flash-attn</code> séparé est capricieux sous ROCm).</li>
+        <li>Optimiseur <strong>AdamW</strong>, taux d'apprentissage ~3×10⁻³, warmup court puis décroissance cosinus ; l'optimiseur Muon pourra être essayé ensuite.</li>
+        <li>Séquences de 2 048 tokens, <code>torch.compile</code> à valider au bench.</li>
+        <li><strong>Checkpoints toutes les ~30 minutes</strong> : un run de plusieurs jours qui plante ne doit jamais coûter plus d'une demi-heure de calcul.</li>
+        <li>Entraîneur type <strong>nanoGPT</strong> pour démarrer (un fichier lisible, PyTorch presque pur, portable sous ROCm) ; LitGPT en réserve si le projet grandit.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DONNÉES ================= -->
+<section id="donnees">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38d6c4" stroke-width="2"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>
+    <div>
+      <h2>Les données : le vrai chantier</h2>
+      <p class="sec-sub">Le poste le plus important — et le plus sous-estimé. Le modèle ne saura que ce qu'il a lu.
+      Le risque n° 1 du projet n'est pas le code, c'est un corpus mal nettoyé : on ne s'en aperçoit qu'après des jours d'entraînement.</p>
+    </div>
+  </div>
+
+  <div class="kv">
+    <div class="stat"><div class="num">~45 % FR</div><div class="lbl">Français dans le mélange visé — un choix délibéré, c'est ce qui différencie des petits modèles publics très anglophones</div></div>
+    <div class="stat"><div class="num">~40 % EN · ~15 % code</div><div class="lbl">Anglais et code complètent le mélange de l'étape 1</div></div>
+    <div class="stat"><div class="num">100–300 M → 3–4 Md</div><div class="lbl">De tokens : échantillon pour l'étape 0, corpus complet pour le cœur V1 (6–10 Md à l'étape 3)</div></div>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Usage</th><th>Source</th><th>Langue</th><th>Volume disponible</th><th>Licence / remarque</th></tr></thead>
+      <tbody>
+        <tr><td>Web général</td><td><strong>FineWeb</strong></td><td class="n">EN</td><td class="n">~15 000 Md de tokens</td><td>ODC-By — nettoyé et dédupliqué</td></tr>
+        <tr><td>Web général</td><td><strong>FineWeb2</strong></td><td class="n">FR (+ 1 000 langues)</td><td class="n">~800 Md de tokens FR</td><td>Même famille, qualité contrôlée</td></tr>
+        <tr><td>Web haute qualité</td><td><strong>DCLM-Baseline / FineWeb-Edu</strong></td><td class="n">EN</td><td class="n">variable</td><td>Filtré « éducatif », bon pour les petites tailles</td></tr>
+        <tr><td>Code</td><td><strong>The Stack v2</strong> (partie permissive)</td><td class="n">code</td><td class="n">énorme</td><td>Filtrer par licences permissives uniquement</td></tr>
+        <tr><td>Encyclopédique</td><td><strong>Wikipédia FR + EN</strong></td><td class="n">FR / EN</td><td class="n">~10–20 Md de tokens</td><td>Libre, haute qualité, à surpondérer</td></tr>
+        <tr><td>Livres libres</td><td><strong>Project Gutenberg, Wikisource</strong></td><td class="n">FR / EN</td><td class="n">petit</td><td>Domaine public uniquement</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>La préparation, en local et gratuitement</h3>
+  <div class="flow" aria-label="Chaîne de préparation des données">
+    <div class="node"><div class="t">1 · Nettoyage</div><div class="d">HTML résiduel, textes trop courts ou répétitifs, spam et contenus toxiques retirés</div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">2 · Déduplication</div><div class="d">Exacte puis approximative (MinHash) — les doublons font « réciter » le modèle</div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">3 · Filtrage qualité</div><div class="d">Classifieur simple et heuristiques : longueur, ponctuation, structure</div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">4 · Tokenisation</div><div class="d">Fichiers binaires compacts (~2 octets/token), lus en memory-map, par morceaux — jamais tout en RAM</div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">5 · Validation figée</div><div class="d">Un échantillon mis de côté dès le début, jamais entraîné : la mesure honnête des progrès</div></div>
+  </div>
+
+  <div class="callout good">
+    <p><strong>Licences :</strong> uniquement du libre ou du permissif, avec la liste exacte des sources et de leurs licences
+    gardée dans le dépôt du projet. Pas de livres piratés, pas de données personnelles, pas de conversations privées.</p>
+  </div>
+  <p class="small">Dialogue (étape 2) : jeux ouverts type SmolTalk, OpenAssistant (conversations humaines, multilingue) et Tulu 3 SFT,
+  filtrés et en partie traduits pour le français — plus des exemples écrits à la main pour les comportements vraiment voulus.</p>
+</section>
+
+<!-- ================= MULTIMODAL ================= -->
+<section id="multimodal">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="12" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M3 17l4-3.5 3 2.5 2.5-2L15 16"/><path d="M18.5 8.5a4.5 4.5 0 0 1 0 7M21 6a8 8 0 0 1 0 12"/></svg></div>
+    <div>
+      <h2>Le multimodal : brancher l'image et le son sur le cœur</h2>
+      <p class="sec-sub">Le principe est identique pour l'image et le son : <strong style="color:var(--text)">le cœur texte ne change pas</strong>.
+      On branche devant lui un « traducteur » qui convertit l'image ou le son en une suite de vecteurs que le cœur lit
+      comme s'il s'agissait de tokens de texte. C'est l'architecture de LLaVA, de la plupart des modèles multimodaux ouverts —
+      et de MiniMind-V, la référence du projet.</p>
+    </div>
+  </div>
+
+  <div class="diagram">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Schéma de branchement multimodal : une image passe par un encodeur SigLIP puis un connecteur et rejoint le cœur texte gelé ; un son passe par un encodeur Whisper puis un connecteur et rejoint le même cœur ; la réponse sort en texte">
+      <!-- image -->
+      <rect x="10" y="30" width="130" height="62" rx="11" fill="#1b2334" stroke="#31405f"/>
+      <text x="75" y="57" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">🖼️ Image</text>
+      <text x="75" y="77" text-anchor="middle" fill="#9aa7bd" font-size="12">photo, capture d'écran</text>
+      <line x1="140" y1="61" x2="168" y2="61" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="170" y="30" width="140" height="62" rx="11" fill="#1b2334" stroke="#a78bfa"/>
+      <text x="240" y="57" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">Encodeur SigLIP</text>
+      <text x="240" y="77" text-anchor="middle" fill="#9aa7bd" font-size="12">composant standard branché</text>
+      <line x1="310" y1="61" x2="338" y2="61" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="340" y="30" width="130" height="62" rx="11" fill="#1b2334" stroke="#38d6c4"/>
+      <text x="405" y="57" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">Connecteur</text>
+      <text x="405" y="77" text-anchor="middle" fill="#9aa7bd" font-size="12">MLP — entraîné par nous</text>
+      <!-- son -->
+      <rect x="10" y="150" width="130" height="62" rx="11" fill="#1b2334" stroke="#31405f"/>
+      <text x="75" y="177" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">🎙️ Son</text>
+      <text x="75" y="197" text-anchor="middle" fill="#9aa7bd" font-size="12">parole, audio</text>
+      <line x1="140" y1="181" x2="168" y2="181" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="170" y="150" width="140" height="62" rx="11" fill="#1b2334" stroke="#a78bfa"/>
+      <text x="240" y="177" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">Encodeur Whisper</text>
+      <text x="240" y="197" text-anchor="middle" fill="#9aa7bd" font-size="12">composant standard branché</text>
+      <line x1="310" y1="181" x2="338" y2="181" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="340" y="150" width="130" height="62" rx="11" fill="#1b2334" stroke="#38d6c4"/>
+      <text x="405" y="177" text-anchor="middle" fill="#e8edf5" font-size="14" font-weight="700">Connecteur</text>
+      <text x="405" y="197" text-anchor="middle" fill="#9aa7bd" font-size="12">MLP — entraîné par nous</text>
+      <!-- jonction vers coeur -->
+      <path d="M470 61 C 520 61, 520 110, 548 118" fill="none" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <path d="M470 181 C 520 181, 520 132, 548 124" fill="none" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="550" y="86" width="200" height="70" rx="12" fill="#161c28" stroke="#5b8cff" stroke-width="1.8"/>
+      <text x="650" y="116" text-anchor="middle" fill="#e8edf5" font-size="15" font-weight="800">Cœur texte ❄ gelé</text>
+      <text x="650" y="137" text-anchor="middle" fill="#9aa7bd" font-size="12">lit l'image et le son comme du texte</text>
+      <line x1="650" y1="156" x2="650" y2="184" stroke="#5b8cff" stroke-width="2" marker-end="url(#arw)"/>
+      <rect x="550" y="186" width="200" height="52" rx="11" fill="#1b2334" stroke="#38d6c4"/>
+      <text x="650" y="218" text-anchor="middle" fill="#e8edf5" font-size="14.5" font-weight="700">Réponse en texte</text>
+      <text x="140" y="272" fill="#6b788f" font-size="12.5">Entraînement en 2 temps par modalité : ① connecteur seul, cœur gelé (rapide) — ② instruction, dégel partiel (la phase longue)</text>
+    </svg>
+    <div class="cap">Pourquoi geler le cœur ? Ça protège ce qu'il sait déjà, ça divise le temps d'entraînement — seul le connecteur apprend —
+    et ça rend les problèmes faciles à localiser. Sur une machine où le temps est la ressource rare, c'est ce qui rend les étapes 4 et 5 possibles.</div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>👁️ Vision — étape 4</h3>
+      <ul class="tight">
+        <li><strong>Alignement</strong> : cœur gelé, seul le connecteur s'entraîne sur des paires image → légende (type COCO) — quelques heures.</li>
+        <li><strong>Instruction visuelle</strong> : dégel du cœur (ou de ses dernières couches) sur des conversations à propos d'images (type LLaVA-Instruct) — la phase de quelques jours.</li>
+        <li><strong>Visé</strong> : décrire une photo, répondre à des questions, lire une capture d'écran simple. Il <em>comprend</em> les images, il n'en dessine pas.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>👂 Son — étape 5</h3>
+      <ul class="tight">
+        <li>L'audio est découpé en segments, encodé, projeté ; le cœur reçoit la suite « audio + question texte ».</li>
+        <li><strong>Données</strong> : paires audio → transcription (LibriSpeech EN, <strong>Common Voice FR</strong> — libre et français), puis questions orales / réponses.</li>
+        <li><strong>Visé</strong> : on parle au modèle, il comprend et répond par texte. La synthèse vocale reste un TTS externe, comme aujourd'hui avec SOPHON.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>La limite, dite plainement :</strong> les encodeurs d'image (SigLIP/CLIP) et de son (Whisper) sont des composants
+    standard <strong>branchés, pas réentraînés depuis zéro</strong> — entraîner un bon encodeur de vision de zéro coûterait à lui seul
+    plus de temps de calcul que tout le reste du projet, pour un gain nul à cette échelle. Le « depuis zéro » du projet,
+    c'est le modèle de langage. Le système complet n'est donc pas « 100 % maison » : c'est assumé ici, pas maquillé.</p>
+  </div>
+</section>
+
+<!-- ================= OUTILS ================= -->
+<section id="outils">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38d6c4" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg></div>
+    <div>
+      <h2>Les outils : apprendre à agir, pas seulement à parler</h2>
+      <p class="sec-sub">Le format devenu standard : le modèle émet un bloc JSON structuré, l'application exécute,
+      le résultat revient au modèle qui formule la réponse.</p>
+    </div>
+  </div>
+
+  <div class="flow" aria-label="Boucle d'appel d'outil">
+    <div class="node"><div class="t">Demande</div><div class="d">« Quel temps fera-t-il demain à Strasbourg ? »</div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">Appel émis par le modèle</div><div class="d"><code>{"name": "meteo", "arguments": {"ville": "Strasbourg"}}</code></div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">Validation stricte</div><div class="d">JSON valide ? Outil existant ? Arguments du bon type ? Sinon, rien ne s'exécute</div></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="t">Exécution + réponse</div><div class="d">L'application appelle l'outil réel, le modèle formule la réponse finale</div></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Comment il apprend</h3>
+      <ul class="tight">
+        <li>Une phase <strong>SFT dédiée</strong> (étape 6, ~3–10 h) sur des exemples : demande → bon appel — ou <strong>pas d'appel</strong> quand il n'en faut pas, ce qui est tout aussi important.</li>
+        <li>Sources ouvertes : jeux type <strong>Glaive Function Calling</strong> (~113 k exemples) et <strong>xLAM / APIGen</strong>, complétés par des exemples maison sur les outils réels visés (météo, calendrier, fichiers…).</li>
+        <li>Marqueurs dédiés (<code>&lt;tool_call&gt;</code>…) ajoutés au vocabulaire <strong>dès la conception du tokenizer</strong>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>La règle de sécurité</h3>
+      <p><strong>Le modèle propose, le code dispose.</strong> Tout appel émis est vérifié avant exécution —
+      et un petit modèle qui hallucine ne doit jamais être branché à des actions sensibles sans validation.
+      Même règle que partout dans ce projet : jamais d'action irréversible sur la seule parole du modèle.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MINIMIND ================= -->
+<section id="minimind">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5b8cff" stroke-width="2" stroke-linecap="round"><path d="M12 3a5 5 0 0 1 5 5c0 2-1 3.4-2 4.5V15a3 3 0 0 1-6 0v-2.5C8 11.4 7 10 7 8a5 5 0 0 1 5-5z"/><path d="M9 20h6"/></svg></div>
+    <div>
+      <h2>MiniMind : la référence du projet</h2>
+      <p class="sec-sub">MiniMind est un projet open source qui entraîne un modèle de ~26–64 M de paramètres entièrement depuis zéro,
+      avec la chaîne complète — pré-entraînement → SFT → DPO —, une variante vision (MiniMind-V) et un export compatible GGUF.
+      Il prouve qu'une chaîne complète « solo » est réaliste. C'est le modèle de chaîne et le réservoir d'idées vérifiées du projet.</p>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card" style="border-color:color-mix(in srgb,var(--green) 45%,var(--border))">
+      <h3>✅ Ce qui se transpose tel quel</h3>
+      <ul class="tight">
+        <li><strong>La méthode</strong> : architecture, organisation des données, formats de dialogue, enchaînement des phases, idées d'évaluation.</li>
+        <li><strong>L'essentiel du code PyTorch</strong> : sous ROCm, PyTorch expose la carte AMD via la même API que CUDA — les boucles d'entraînement standard tournent sans réécriture une fois la bonne roue installée.</li>
+        <li><strong>L'export GGUF</strong> et la compatibilité avec les moteurs d'inférence : indépendants de la carte d'entraînement.</li>
+        <li><strong>Les ordres de grandeur</strong> : son 64 M s'entraîne en ~2 h sur une carte Nvidia de classe comparable — le même monde que nos estimations sur la 7800 XT.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>🔧 Ce qui s'ajuste sous ROCm</h3>
+      <ul class="tight">
+        <li><strong>Installation</strong> : roues PyTorch <strong>ROCm</strong> au lieu de CUDA, sous Linux uniquement.</li>
+        <li><strong>Flash Attention → SDPA</strong> : le paquet <code>flash-attn</code> est pensé CUDA ; l'attention intégrée à PyTorch prend le relais, avec une perte de vitesse modérée à nos tailles.</li>
+        <li><strong>Dépendances « écosystème Nvidia »</strong> (bitsandbytes 8-bit, extensions pointues) : testées une par une à l'étape 0, chacune avec un repli PyTorch pur. Aucune n'est indispensable.</li>
+        <li><strong>Réglages</strong> : ses valeurs par défaut visent des cartes de 24 Go et plus ; avec 16 Go, on applique checkpointing et accumulation, puis on re-mesure.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>Ses limites, plainement :</strong> ses données fournies sont <strong>très majoritairement chinoises</strong> — on garde sa méthode
+    de préparation, mais <strong>nos</strong> corpus, français d'abord. Et sa taille (~64 M) reste un modèle d'apprentissage :
+    la trajectoire du projet vise 150 M puis 350 M. En résumé : MiniMind sert de référence vérifiée,
+    <strong>pas de code copié-collé</strong> — l'entraîneur part de la base nanoGPT, plus simple à porter sous ROCm.</p>
+  </div>
+</section>
+
+<!-- ================= ÉVALUATION ================= -->
+<section id="evaluation">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38d6c4" stroke-width="2" stroke-linecap="round"><path d="M4 19V5"/><path d="M4 15c3-2 5 1 8-1s5 1 8-1v9c-3 2-5-1-8 1s-5-1-8 1"/></svg></div>
+    <div>
+      <h2>Évaluation : mesurer, pas deviner</h2>
+      <p class="sec-sub">Règle du projet : on ne déclare jamais un modèle « prêt » sur une impression.
+      À chaque étape, trois niveaux de preuve — et une fiche par version : taille, données, durée réelle, scores,
+      exemples de sorties brutes, y compris les mauvaises. Sans fiche, pas de « ça marche ».</p>
+    </div>
+  </div>
+
+  <div class="grid g3">
+    <div class="card">
+      <h3>1 · Pendant l'entraînement</h3>
+      <p>La <strong>perte de validation</strong> (perplexité) sur le jeu figé dès le départ, jamais entraîné :
+      elle doit baisser régulièrement, et les versions se comparent sur <strong>le même</strong> jeu.
+      Le bench de l'étape 0 mesure aussi la <strong>vitesse réelle</strong> (tokens/seconde) de la 7800 XT —
+      le chiffre qui recalibre toutes les estimations de temps du plan.</p>
+    </div>
+    <div class="card">
+      <h3>2 · Benchmarks après chaque version</h3>
+      <p>HellaSwag et ARC (bon sens, questions simples), Lambada (complétion) ; pour le français,
+      des jeux type <strong>FrenchBench</strong> plus un jeu de questions maison tenu constant d'une version à l'autre.
+      Vision : questions sur un jeu d'images figé. Son : taux d'erreur de transcription sur Common Voice FR.
+      Outils : taux d'appels JSON valides et de bons choix d'outil sur des scénarios écrits à la main.</p>
+    </div>
+    <div class="card">
+      <h3>3 · Le test réel</h3>
+      <p>Discuter avec le modèle, sur de vrais sujets, et juger. <strong>C'est ce test qui tranche</strong> —
+      un benchmark vert ne remplace pas l'essai réel, comme pour tous mes autres projets.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LIMITES ================= -->
+<section id="limites">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e0a63c" stroke-width="2" stroke-linecap="round"><path d="M12 3L2.5 20h19L12 3z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></div>
+    <div>
+      <h2>Les limites, dites plainement</h2>
+      <p class="sec-sub">Ce projet vaut par ce qu'il est — mon modèle, compris de bout en bout, modifiable, privé,
+      intégrable à Orvoko et SOPHON — pas par un classement.</p>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>L'écart avec les grands modèles restera énorme</h3>
+      <p>Un modèle de 150–350 M entraîné sur une carte de jeu ne rivalisera ni avec les grands modèles en ligne,
+      ni même avec un modèle ouvert de 7–8 milliards de paramètres téléchargé gratuitement. Ce n'est pas l'objectif.</p>
+    </div>
+    <div class="card">
+      <h3>La contrainte matériel plafonne le projet</h3>
+      <p>16 Go de mémoire vidéo et ~25 TFLOPS utiles, c'est une réalité physique : le 1 B en entraînement complet
+      est hors de portée raisonnable, et même la V2 (350 M) demande une à deux semaines de machine.
+      Lever ce plafond serait un choix nouveau — le plan ne le suppose jamais.</p>
+    </div>
+    <div class="card">
+      <h3>Le risque n° 1 : les données</h3>
+      <p>Un corpus mal nettoyé donne un modèle qui écrit mal, répète ou déraille — découvert après des jours
+      d'entraînement. D'où l'étape 0 : valider la chaîne de données avant tout long run.</p>
+    </div>
+    <div class="card">
+      <h3>Le risque n° 2 : le temps humain et le PC</h3>
+      <p>Préparer les données, surveiller les runs, évaluer : chaque étape demande des heures de présence.
+      Et pendant un run de plusieurs jours, le PC est mobilisé sous Linux — Windows inaccessible.</p>
+    </div>
+    <div class="card">
+      <h3>ROCm est moins éprouvé que CUDA</h3>
+      <p>La voie est officielle et la carte supportée, mais l'écosystème AMD garde des angles morts
+      (bibliothèques tierces capricieuses, optimisations pensées Nvidia). Le plan les contourne par des choix
+      conservateurs — SDPA, PyTorch pur, replis identifiés — et l'étape 0 les débusque tôt, à petit prix.</p>
+    </div>
+    <div class="card">
+      <h3>Un petit modèle dit des bêtises avec assurance</h3>
+      <p>Même après SFT et DPO, il hallucinera, échouera en calcul et en raisonnement long.
+      Pas d'actions sensibles sans validation : le modèle propose, le code — et moi — disposons.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PREMIÈRE ÉTAPE ================= -->
+<section id="premiere-etape">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3fb97f" stroke-width="2" stroke-linecap="round"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/></svg></div>
+    <div>
+      <h2>La première étape concrète : prouver la chaîne sur ma machine</h2>
+      <p class="sec-sub">Le plus petit pas qui prouve tout, avant tout long run. Si ces huit points passent, la chaîne complète —
+      Linux, ROCm, données, entraînement, export, inférence maison — est prouvée sur mon matériel, et l'étape 1
+      (le cœur V1, un week-end de calcul) devient une décision éclairée plutôt qu'un pari.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <ol class="checklist" style="list-style:none">
+      <li><strong>Installer Ubuntu 24.04 à côté de Windows</strong> — double démarrage ou disque dédié. Windows reste intact ; un menu au démarrage choisit le système.</li>
+      <li><strong>Installer ROCm</strong> (procédure officielle AMD pour Ubuntu 24.04), puis <strong>PyTorch ROCm</strong> par pip.</li>
+      <li><strong>Vérifier que PyTorch voit la carte</strong> — le test bloquant : <code>torch.cuda.is_available()</code> → <code>True</code>, le nom « Radeon RX 7800 XT », un petit calcul matriciel réussi sur le GPU. Tant que ce test n'est pas vert, on ne va pas plus loin. Au passage : valider SDPA, BF16, et en bonus l'optimiseur 8-bit.</li>
+      <li><strong>Créer le projet</strong> — entraîneur type nanoGPT, architecture cible en miniature : RoPE, RMSNorm, SwiGLU, GQA, tokenizer BPE 32 k entraîné par nous sur un échantillon FR/EN/code.</li>
+      <li><strong>Préparer un corpus de test</strong> — ~200 millions de tokens (FineWeb + FineWeb2 + Wikipédia), en fichiers memory-mappés.</li>
+      <li><strong>Entraîner le mini-modèle (~40 M)</strong> — ~1 h attendue — et <strong>mesurer la vitesse réelle</strong> en tokens/seconde : le chiffre qui recalibre toutes les estimations du plan.</li>
+      <li><strong>Convertir le checkpoint en GGUF</strong> et le faire générer du texte <strong>dans Orvoko</strong>.</li>
+      <li><strong>Rédiger la fiche de résultat</strong> — perte obtenue, exemples bruts, temps réel contre temps estimé, problèmes ROCm rencontrés et contournements.</li>
+    </ol>
+  </div>
+
+  <div class="callout good">
+    <p><strong>Décision suivante, une fois l'étape 0 prouvée :</strong> lancer le cœur V1 (~150 M), ou d'abord ajuster le plan —
+    taille visée, part du français, rythme des runs. Rien n'est lancé, rien n'est installé, rien n'est dépensé :
+    ce site est un document de décision.</p>
+  </div>
+
+  <p class="small">Sources vérifiées fin décembre 2026 : support officiel ROCm Linux de la RX 7800 XT / gfx1101 (documentation AMD, Ubuntu 24.04),
+  roues PyTorch ROCm, état de DirectML / torch-directml. Outils : nanoGPT / modded-nanogpt, LitGPT (Apache-2.0), MiniMind (référence de chaîne complète solo, écrite pour CUDA).
+  Données : FineWeb / FineWeb2, DCLM, The Stack v2, Common Voice — licences à revérifier au téléchargement de chaque source.
+  Estimations de temps : calculées (6 × paramètres × tokens, 20–30 TFLOPS utiles supposés), à confirmer par le bench de l'étape 0.
+  Plan complet rédigé le 29 décembre 2026 — version recalée sur le matériel local, qui remplace la version « location de GPU » du même jour.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="sig">Projet personnel de Patrik Skala — entraîné depuis zéro sur son propre matériel.</p>
+    <p>Guide du projet « LLM personnel » : modèle de langage multimodal (texte, image, son, outils) construit étape par étape
+    sur un PC personnel — AMD RX 7800 XT 16 Go, Ubuntu + ROCm, 0 € de location. Référence de chaîne : MiniMind.
+    Destination finale : tourner en local dans Orvoko.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var root=document.documentElement, btn=document.getElementById('themeBtn');
+  function stored(){ try{return localStorage.getItem('llm-theme');}catch(e){return null;} }
+  function save(v){ try{localStorage.setItem('llm-theme',v);}catch(e){} }
+  var pref=stored();
+  if(pref){ root.setAttribute('data-theme',pref); }
+  else if(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches){ root.setAttribute('data-theme','light'); }
+  btn.addEventListener('click',function(){
+    var next=root.getAttribute('data-theme')==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next); save(next);
+  });
+})();
+</script>
+</body>
+</html>
