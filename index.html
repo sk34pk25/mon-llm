@@ -24,7 +24,8 @@ html[data-theme="light"]{
   --shadow:0 10px 26px rgba(30,50,90,.12);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:86px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
   background:var(--bg);color:var(--text);line-height:1.6;font-size:16.5px;
   -webkit-font-smoothing:antialiased}
@@ -45,13 +46,15 @@ code{background:var(--surface2);border:1px solid var(--border);border-radius:6px
 .topbar-in{display:flex;align-items:center;gap:14px;padding:10px 0}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em}
 .logo svg{flex:none}
-.topbar nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.topbar nav{margin-left:auto;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;min-width:0}
+.topbar nav::-webkit-scrollbar{display:none}
+.topbar nav a{white-space:nowrap;flex:none}
 .topbar nav a{color:var(--muted);text-decoration:none;font-size:.88rem;padding:6px 10px;border-radius:8px}
 .topbar nav a:hover{color:var(--text);background:var(--surface)}
 #themeBtn{margin-left:8px;background:var(--surface);color:var(--text);border:1px solid var(--border);
   border-radius:9px;padding:6px 11px;cursor:pointer;font-size:.9rem}
 #themeBtn:hover{border-color:var(--border2)}
-@media(max-width:860px){.topbar nav{display:none}}
+@media(max-width:860px){.topbar-in{gap:8px}.topbar nav{flex:1 1 auto}.logo{font-size:.95rem}#themeBtn{margin-left:0}}
 
 /* ---------- Hero ---------- */
 .hero{padding:64px 0 40px;background:
@@ -208,9 +211,38 @@ label.task input:checked~span strong{color:var(--faint)}
 .prog>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--green));transition:width .3s}
 button.ghost{background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:9px;padding:6px 12px;cursor:pointer;font-size:.85rem}
 button.ghost:hover{color:var(--text);border-color:var(--border2)}
+
+/* ---------- Navigation : progression, scrollspy, retour haut, étape suivante ---------- */
+#readProgress{position:fixed;top:0;left:0;height:3px;width:0;z-index:120;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));pointer-events:none}
+.topbar nav a.active{color:var(--text);background:var(--surface2);box-shadow:inset 0 -2px 0 var(--accent)}
+.topbar nav a.nav-cta{color:var(--accent2);border:1px solid color-mix(in srgb,var(--accent2) 55%,var(--border));font-weight:700}
+.topbar nav a.nav-cta.active{color:var(--text)}
+.toc a.active{color:var(--text);border-color:var(--accent);background:var(--surface2)}
+.skip-link{position:fixed;top:-70px;left:14px;z-index:130;background:var(--accent);color:#fff;
+  padding:9px 16px;border-radius:10px;font-weight:700;text-decoration:none;transition:top .2s}
+.skip-link:focus{top:12px;color:#fff}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px;border-radius:6px}
+#toTop{position:fixed;right:18px;bottom:18px;z-index:110;width:46px;height:46px;border-radius:50%;
+  border:1px solid var(--border2);background:var(--surface);color:var(--text);box-shadow:var(--shadow);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .25s,transform .25s,visibility .25s}
+#toTop.show{opacity:1;visibility:visible;transform:none}
+#toTop:hover{border-color:var(--accent);color:var(--accent)}
+.next-step{display:flex;justify-content:flex-end;margin-top:30px}
+.next-step a{display:inline-flex;align-items:center;gap:14px;text-decoration:none;background:var(--surface);
+  border:1px solid var(--border2);border-radius:999px;padding:10px 20px;color:var(--text);box-shadow:var(--shadow)}
+.next-step a:hover{border-color:var(--accent)}
+.next-step .ns-txt{display:flex;flex-direction:column;line-height:1.3}
+.next-step .ns-lbl{font-size:.7rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.next-step .ns-name{font-weight:700}
+.next-step .ns-arr{color:var(--accent);font-size:1.2rem;font-weight:800}
+@media(max-width:560px){.next-step a{width:100%;justify-content:space-between}}
 </style>
 </head>
 <body>
+<div id="readProgress" aria-hidden="true"></div>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
 
 <header class="topbar">
   <div class="wrap topbar-in">
@@ -218,10 +250,8 @@ button.ghost:hover{color:var(--text);border-color:var(--border2)}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5.5" fill="#5b8cff"/><circle cx="8.6" cy="9.5" r="1.7" fill="#0d1117"/><circle cx="15.4" cy="9.5" r="1.7" fill="#0d1117"/><path d="M7.5 15.2c1.5 1.4 3 2 4.5 2s3-.6 4.5-2" stroke="#0d1117" stroke-width="1.9" stroke-linecap="round"/></svg>
       Mon LLM personnel
     </div>
-    <nav aria-label="Sommaire">
-      <a href="#etapes">Étapes</a><a href="#evoluer">Évoluer</a><a href="#materiel">Matériel</a><a href="#installation">Installation</a><a href="#architecture">Architecture</a>
-      <a href="#donnees">Données</a><a href="#entrainement">Entraînement</a><a href="#multimodal">Multimodal</a><a href="#outils">Outils</a>
-      <a href="#export">Export</a><a href="#checklist">Checklist</a><a href="#references">Références</a><a href="#evaluation">Évaluation</a>
+    <nav aria-label="Navigation principale" id="topNav">
+      <a href="#etapes">Étapes</a><a href="#evoluer">Évoluer</a><a href="#materiel">Matériel</a><a href="#installation">Installation</a><a href="#architecture">Architecture</a><a href="#donnees">Données</a><a href="#entrainement">Entraînement</a><a href="#multimodal">Multimodal</a><a href="#outils">Outils</a><a href="#export">Export</a><a href="#minimind">MiniMind</a><a href="#references">Références</a><a href="#evaluation">Évaluation</a><a href="#checklist" class="nav-cta">✓ Checklist</a>
     </nav>
     <button id="themeBtn" type="button" aria-label="Basculer clair / sombre">☾ / ☀</button>
   </div>
@@ -256,19 +286,28 @@ button.ghost:hover{color:var(--text);border-color:var(--border2)}
       Règle d'or : on n'écrase jamais un modèle qui marche par un modèle « peut-être mieux ».</p>
     </div>
 
-    <div class="toc">
+    <nav class="toc" aria-label="Sommaire complet du guide">
       <a href="#etapes">La trajectoire en 7 étapes</a>
       <a href="#evoluer">Faire évoluer sans recommencer</a>
+      <a href="#materiel">Matériel &amp; voie logicielle</a>
       <a href="#installation">Installation pas à pas</a>
-      <a href="#checklist">La checklist maîtresse</a>
+      <a href="#architecture">Architecture du cœur</a>
+      <a href="#donnees">Les données</a>
+      <a href="#entrainement">La boucle d'entraînement</a>
+      <a href="#multimodal">Le multimodal</a>
+      <a href="#outils">Les outils</a>
+      <a href="#export">Export GGUF &amp; Orvoko</a>
+      <a href="#minimind">MiniMind, la référence</a>
       <a href="#references">Le meilleur de ce qui se fait</a>
-      <a href="#premiere-etape">La première étape concrète</a>
+      <a href="#evaluation">Évaluation</a>
+      <a href="#checklist">La checklist maîtresse</a>
       <a href="#limites">Les limites, dites plainement</a>
-    </div>
+      <a href="#premiere-etape">La première étape concrète</a>
+    </nav>
   </div>
 </div>
 
-<main class="wrap">
+<main class="wrap" id="contenu" tabindex="-1">
 
 <!-- ================= ÉTAPES ================= -->
 <section id="etapes">
@@ -393,6 +432,8 @@ button.ghost:hover{color:var(--text);border-color:var(--border2)}
   étalées sur des mois de vie réelle. C'est le prix de la contrainte « mon matériel uniquement » : pas d'argent, mais de la patience.
   Les entraînements se planifient comme des campagnes — lancement le soir ou le week-end, checkpoints toutes les ~30 minutes,
   courbe de perte surveillée.</p>
+
+  <div class="next-step"><a href="#evoluer"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Faire évoluer sans recommencer</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= ÉVOLUER SANS RECOMMENCER ================= -->
@@ -517,6 +558,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       </ul>
     </div>
   </div>
+
+  <div class="next-step"><a href="#materiel"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Matériel &amp; voie logicielle</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= MATÉRIEL ================= -->
@@ -577,6 +620,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       </ul>
     </div>
   </div>
+
+  <div class="next-step"><a href="#installation"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Installation pas à pas</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= INSTALLATION ================= -->
@@ -695,6 +740,8 @@ print((x @ x).shape)               # torch.Size([4096, 4096]) = la carte calcule
       contre des jours de calcul.</p>
     </div>
   </div>
+
+  <div class="next-step"><a href="#architecture"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Architecture du cœur texte</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= ARCHITECTURE ================= -->
@@ -825,6 +872,8 @@ print((x @ x).shape)               # torch.Size([4096, 4096]) = la carte calcule
       </ul>
     </div>
   </div>
+
+  <div class="next-step"><a href="#donnees"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Les données : le vrai chantier</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= DONNÉES ================= -->
@@ -901,6 +950,8 @@ print((x @ x).shape)               # torch.Size([4096, 4096]) = la carte calcule
   </div>
   <p class="small">Dialogue (étape 2) : jeux ouverts type SmolTalk, OpenAssistant (conversations humaines, multilingue) et Tulu 3 SFT,
   filtrés et en partie traduits pour le français — plus des exemples écrits à la main pour les comportements vraiment voulus.</p>
+
+  <div class="next-step"><a href="#entrainement"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">La boucle d'entraînement</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= ENTRAÎNEMENT ================= -->
@@ -983,6 +1034,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       </div>
     </div>
   </div>
+
+  <div class="next-step"><a href="#multimodal"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Le multimodal : image et son</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= MULTIMODAL ================= -->
@@ -1064,6 +1117,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
     plus de temps de calcul que tout le reste du projet, pour un gain nul à cette échelle. Le « depuis zéro » du projet,
     c'est le modèle de langage. Le système complet n'est donc pas « 100 % maison » : c'est assumé ici, pas maquillé.</p>
   </div>
+
+  <div class="next-step"><a href="#outils"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Les outils : apprendre à agir</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= OUTILS ================= -->
@@ -1103,6 +1158,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       Même règle que partout dans ce projet : jamais d'action irréversible sur la seule parole du modèle.</p>
     </div>
   </div>
+
+  <div class="next-step"><a href="#export"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Génération, export GGUF et Orvoko</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= EXPORT / ORVOKO ================= -->
@@ -1161,6 +1218,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
     <p>Tant que cette liste n'est pas cochée, la version est « entraînée » — pas « livrée ». C'est la même discipline que pour les autres projets :
     fichiers en ligne et tests verts ne valent pas parcours complet prouvé.</p>
   </div>
+
+  <div class="next-step"><a href="#minimind"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">MiniMind : la référence</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= MINIMIND ================= -->
@@ -1203,6 +1262,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
     <strong>pas de code copié-collé</strong> — l'entraîneur part de la base nanochat/nanoGPT, plus simple à porter sous ROCm.
     Et ce n'est pas la seule référence : voir la section suivante, « Le meilleur de ce qui se fait ».</p>
   </div>
+
+  <div class="next-step"><a href="#references"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Le meilleur de ce qui se fait</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= RÉFÉRENCES ================= -->
@@ -1320,6 +1381,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
     Et la limite générale, dite plainement : tous ces projets sont nés sous CUDA. On emprunte des <strong>méthodes, des recettes
     et du code PyTorch standard</strong> — jamais leurs optimisations matérielles. Chaque emprunt est validé à l'étape 0, sur la 7800 XT, ou écarté.</p>
   </div>
+
+  <div class="next-step"><a href="#evaluation"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Évaluation : mesurer, pas deviner</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= ÉVALUATION ================= -->
@@ -1357,6 +1420,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       un benchmark vert ne remplace pas l'essai réel, comme pour tous mes autres projets.</p>
     </div>
   </div>
+
+  <div class="next-step"><a href="#checklist"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">La checklist maîtresse</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= CHECKLIST MAÎTRESSE ================= -->
@@ -1473,6 +1538,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       </div>
     </div>
   </div>
+
+  <div class="next-step"><a href="#limites"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">Les limites, dites plainement</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= LIMITES ================= -->
@@ -1520,6 +1587,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
       Pas d'actions sensibles sans validation : le modèle propose, le code — et moi — disposons.</p>
     </div>
   </div>
+
+  <div class="next-step"><a href="#premiere-etape"><span class="ns-txt"><span class="ns-lbl">Étape suivante</span><span class="ns-name">La première étape concrète</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 <!-- ================= PREMIÈRE ÉTAPE ================= -->
@@ -1561,6 +1630,8 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
   Données : FineWeb / FineWeb2, DCLM, The Stack v2, Common Voice — licences à revérifier au téléchargement de chaque source.
   Estimations de temps : calculées (6 × paramètres × tokens, 20–30 TFLOPS utiles supposés), à confirmer par le bench de l'étape 0.
   Plan complet rédigé le 29 décembre 2026 — version recalée sur le matériel local, qui remplace la version « location de GPU » du même jour.</p>
+
+  <div class="next-step"><a href="#checklist"><span class="ns-txt"><span class="ns-lbl">Le parcours commence</span><span class="ns-name">Ouvrir la checklist maîtresse</span></span><span class="ns-arr" aria-hidden="true">→</span></a></div>
 </section>
 
 </main>
@@ -1616,6 +1687,67 @@ python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code
     masters.forEach(function(b){ b.checked=false; state[b.getAttribute('data-k')]=false; });
     save(state); update();
   }); }
+})();
+</script>
+
+<button id="toTop" type="button" aria-label="Retour en haut de page" title="Retour en haut">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+</button>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var progress = document.getElementById('readProgress');
+  var toTop = document.getElementById('toTop');
+  var ticking = false;
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var y = h.scrollTop || document.body.scrollTop;
+    if(progress) progress.style.width = (max > 0 ? (y / max) * 100 : 0) + '%';
+    if(toTop) toTop.classList.toggle('show', y > 600);
+    ticking = false;
+  }
+  window.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(onScroll); }
+  }, {passive:true});
+  onScroll();
+  if(toTop) toTop.addEventListener('click', function(){
+    window.scrollTo({top:0, behavior: reduce ? 'auto' : 'smooth'});
+  });
+  /* Scrollspy : met en évidence la section en cours dans la barre fixe et le sommaire */
+  var byId = {};
+  [].slice.call(document.querySelectorAll('.topbar nav a[href^="#"], .toc a[href^="#"]')).forEach(function(a){
+    var id = a.getAttribute('href').slice(1);
+    (byId[id] = byId[id] || []).push(a);
+  });
+  var nav = document.getElementById('topNav');
+  function setActive(id){
+    Object.keys(byId).forEach(function(k){
+      byId[k].forEach(function(a){
+        var on = (k === id);
+        a.classList.toggle('active', on);
+        if(a.closest('#topNav')){
+          if(on) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current');
+        }
+      });
+    });
+    if(nav){
+      var act = nav.querySelector('a.active');
+      if(act){
+        var nr = nav.getBoundingClientRect(), ar = act.getBoundingClientRect();
+        if(ar.left < nr.left + 4 || ar.right > nr.right - 4){
+          nav.scrollBy({left: ar.left - nr.left - 48, behavior: reduce ? 'auto' : 'smooth'});
+        }
+      }
+    }
+  }
+  var secs = [].slice.call(document.querySelectorAll('main section[id]'));
+  if('IntersectionObserver' in window && secs.length){
+    var obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){ if(e.isIntersecting) setActive(e.target.id); });
+    }, {rootMargin:'-38% 0px -55% 0px'});
+    secs.forEach(function(s){ obs.observe(s); });
+  }
 })();
 </script>
 </body>
