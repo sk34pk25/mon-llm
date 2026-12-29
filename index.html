@@ -197,7 +197,7 @@ footer p{color:var(--muted);font-size:.92rem}
     <nav aria-label="Sommaire">
       <a href="#etapes">Étapes</a><a href="#materiel">Matériel</a><a href="#architecture">Architecture</a>
       <a href="#donnees">Données</a><a href="#multimodal">Multimodal</a><a href="#outils">Outils</a>
-      <a href="#minimind">MiniMind</a><a href="#evaluation">Évaluation</a>
+      <a href="#minimind">MiniMind</a><a href="#references">Références</a><a href="#evaluation">Évaluation</a>
     </nav>
     <button id="themeBtn" type="button" aria-label="Basculer clair / sombre">☾ / ☀</button>
   </div>
@@ -234,6 +234,7 @@ footer p{color:var(--muted);font-size:.92rem}
 
     <div class="toc">
       <a href="#etapes">La trajectoire en 7 étapes</a>
+      <a href="#references">Le meilleur de ce qui se fait</a>
       <a href="#premiere-etape">La première étape concrète</a>
       <a href="#limites">Les limites, dites plainement</a>
     </div>
@@ -548,10 +549,10 @@ footer p{color:var(--muted);font-size:.92rem}
       <h3>Réglages d'entraînement de départ (V1)</h3>
       <ul class="tight">
         <li>Précision <strong>BF16</strong>, attention <strong>SDPA</strong> intégrée à PyTorch (le paquet <code>flash-attn</code> séparé est capricieux sous ROCm).</li>
-        <li>Optimiseur <strong>AdamW</strong>, taux d'apprentissage ~3×10⁻³, warmup court puis décroissance cosinus ; l'optimiseur Muon pourra être essayé ensuite.</li>
+        <li>Optimiseur <strong>AdamW</strong>, taux d'apprentissage ~3×10⁻³, warmup court puis décroissance cosinus ; l'optimiseur <strong>Muon</strong> (de modded-nanogpt, en PyTorch pur) est testé en comparaison dès l'étape 0.</li>
         <li>Séquences de 2 048 tokens, <code>torch.compile</code> à valider au bench.</li>
         <li><strong>Checkpoints toutes les ~30 minutes</strong> : un run de plusieurs jours qui plante ne doit jamais coûter plus d'une demi-heure de calcul.</li>
-        <li>Entraîneur type <strong>nanoGPT</strong> pour démarrer (un fichier lisible, PyTorch presque pur, portable sous ROCm) ; LitGPT en réserve si le projet grandit.</li>
+        <li>Entraîneur type <strong>nanochat</strong> pour démarrer (le successeur de nanoGPT par Karpathy : chaîne complète, PyTorch presque pur, portable sous ROCm) ; LitGPT en réserve si le projet grandit.</li>
       </ul>
     </div>
   </div>
@@ -599,6 +600,14 @@ footer p{color:var(--muted);font-size:.92rem}
     <div class="node"><div class="t">4 · Tokenisation</div><div class="d">Fichiers binaires compacts (~2 octets/token), lus en memory-map, par morceaux — jamais tout en RAM</div></div>
     <div class="arr">→</div>
     <div class="node"><div class="t">5 · Validation figée</div><div class="d">Un échantillon mis de côté dès le début, jamais entraîné : la mesure honnête des progrès</div></div>
+  </div>
+
+  <div class="callout">
+    <p><strong>Le mélange évolue pendant le run — le pré-entraînement se fait en deux temps</strong> (recette empruntée à
+    <strong>OLMo</strong> et <strong>SmolLM</strong>, voir la section Références) : le gros du volume d'abord, sur le mélange large ;
+    puis, sur la <strong>fin du run</strong> (les derniers ~10–15 % des tokens), bascule vers un mélange resserré sur la qualité —
+    FineWeb-Edu / DCLM filtré, Wikipédia surpondérée. Terminer sur du premium améliore nettement le modèle final,
+    à coût de calcul nul : seules les données changent.</p>
   </div>
 
   <div class="callout good">
@@ -766,7 +775,125 @@ footer p{color:var(--muted);font-size:.92rem}
     <p><strong>Ses limites, plainement :</strong> ses données fournies sont <strong>très majoritairement chinoises</strong> — on garde sa méthode
     de préparation, mais <strong>nos</strong> corpus, français d'abord. Et sa taille (~64 M) reste un modèle d'apprentissage :
     la trajectoire du projet vise 150 M puis 350 M. En résumé : MiniMind sert de référence vérifiée,
-    <strong>pas de code copié-collé</strong> — l'entraîneur part de la base nanoGPT, plus simple à porter sous ROCm.</p>
+    <strong>pas de code copié-collé</strong> — l'entraîneur part de la base nanochat/nanoGPT, plus simple à porter sous ROCm.
+    Et ce n'est pas la seule référence : voir la section suivante, « Le meilleur de ce qui se fait ».</p>
+  </div>
+</section>
+
+<!-- ================= RÉFÉRENCES ================= -->
+<section id="references">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e0a63c" stroke-width="2" stroke-linecap="round"><path d="M12 3l2.5 5.6 6 .7-4.4 4.1 1.2 6L12 16.5 6.7 19.4 7.9 13.4 3.5 9.3l6-.7L12 3z"/></svg></div>
+    <div>
+      <h2>Le meilleur de ce qui se fait — et ce qu'on en prend</h2>
+      <p class="sec-sub">MiniMind n'est pas la seule référence du projet. Voici les autres projets open source d'entraînement
+      « depuis zéro » passés en revue — chacun vérifié sur son dépôt GitHub réel fin décembre 2026 (activité, licence, tailles) —
+      avec ce qu'il fait de mieux et <strong style="color:var(--text)">ce qu'on lui emprunte concrètement</strong>,
+      compte tenu des deux contraintes : ROCm/AMD et 16 Go de mémoire vidéo, en solo.</p>
+    </div>
+  </div>
+
+  <div class="grid g3">
+    <div class="card">
+      <h3>nanochat — Karpathy</h3>
+      <div class="chip-list"><span class="chip">★ ~62 000</span><span class="chip">Licence <b>MIT</b></span><span class="chip">Tailles réglables</span></div>
+      <p><strong>Le meilleur :</strong> la chaîne complète en un seul projet — tokenisation, pré-entraînement, SFT,
+      évaluation, inférence — pensée pour un seul nœud GPU, avec <strong>un unique cadran de complexité</strong> :
+      on règle la profondeur, tous les autres hyperparamètres sont calculés automatiquement.</p>
+      <p><strong>On emprunte :</strong> le principe du cadran unique pour grandir de 40 M à 350 M sans tout re-régler à la main.
+      C'est le successeur désigné de nanoGPT, que son auteur déclare déprécié.</p>
+    </div>
+    <div class="card">
+      <h3>modded-nanogpt — Keller Jordan</h3>
+      <div class="chip-list"><span class="chip">★ ~6 100</span><span class="chip">Licence <b>MIT</b></span><span class="chip">124 M</span></div>
+      <p><strong>Le meilleur :</strong> la vitesse d'entraînement. Le speedrun communautaire a fait passer le temps pour
+      atteindre la qualité de GPT-2 de ~45 minutes (llm.c) à moins d'une minute sur 8×H100 — optimiseur
+      <strong>Muon</strong>, QK-Norm, architecture modernisée.</p>
+      <p><strong>On emprunte :</strong> Muon + QK-Norm, et rien d'autre — ce sont les deux pièces en PyTorch pur,
+      donc portables sous ROCm. FP8, Flash Attention 3 et graphes CUDA sont spécifiques à Nvidia : écartés.</p>
+    </div>
+    <div class="card">
+      <h3>SmolLM / SmolLM2 — Hugging Face</h3>
+      <div class="chip-list"><span class="chip">★ ~4 000</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip"><b>135 M · 360 M</b> · 1,7 B</span></div>
+      <p><strong>Le meilleur :</strong> les recettes de données et d'entraînement des petits modèles, publiées en détail —
+      mélanges par étapes, volumes énormes même pour les petites tailles, et le jeu de dialogue SmolTalk.
+      Ses tailles sont exactement les nôtres.</p>
+      <p><strong>On emprunte :</strong> les mélanges de données évolutifs, la preuve chiffrée que 135/360 M est un vrai
+      terrain de jeu, et SmolTalk pour le SFT.</p>
+    </div>
+    <div class="card">
+      <h3>OLMo / OLMo 2 — AI2</h3>
+      <div class="chip-list"><span class="chip">★ ~6 800</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip">1 B à 32 B</span></div>
+      <p><strong>Le meilleur :</strong> la transparence totale — code, données (Dolma), configurations et checkpoints
+      intermédiaires publics, tout est reproductible. Et le pré-entraînement en deux temps : gros web d'abord,
+      finition haute qualité (« Dolmino ») ensuite.</p>
+      <p><strong>On emprunte :</strong> le deuxième temps haute qualité en fin de run, et la discipline « tout documenter,
+      tout conserver » derrière les fiches de version. Leurs échelles sont hors de portée : on prend la méthode, pas les volumes.</p>
+    </div>
+    <div class="card">
+      <h3>Pythia — EleutherAI</h3>
+      <div class="chip-list"><span class="chip">★ ~3 000</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip"><b>70 M</b> à 12 B</span></div>
+      <p><strong>Le meilleur :</strong> l'évaluation comme science — toutes les tailles entraînées sur les mêmes données
+      dans le même ordre, 154 checkpoints publiés par modèle, mesures via lm-eval-harness.</p>
+      <p><strong>On emprunte :</strong> le harnais <strong>lm-eval-harness</strong> comme standard de nos benchmarks,
+      et les checkpoints intermédiaires gardés et mesurés, pas seulement le modèle final.</p>
+    </div>
+    <div class="card">
+      <h3>open-instruct (Tulu 3) — AI2</h3>
+      <div class="chip-list"><span class="chip">★ ~4 000</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip">Post-entraînement</span></div>
+      <p><strong>Le meilleur :</strong> les recettes de post-entraînement ouvertes les plus complètes — SFT, DPO et au-delà,
+      avec mélanges et réglages publiés (la série Tulu).</p>
+      <p><strong>On emprunte :</strong> nos recettes SFT/DPO — mélanges, époques, réglages de départ — au lieu de réinventer
+      la phase la plus sensible au « au jugé ».</p>
+    </div>
+    <div class="card">
+      <h3>TinyLlama</h3>
+      <div class="chip-list"><span class="chip">★ ~9 000</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip">1,1 B</span></div>
+      <p><strong>Le meilleur :</strong> la démonstration historique du petit modèle surentraîné — 3 000 milliards de tokens
+      pour 1,1 B de paramètres — avec un journal de bord public, y compris les bugs et les courbes ratées.</p>
+      <p><strong>On emprunte :</strong> la philosophie « surentraîner petit plutôt que grossir mal nourri », et la
+      transparence sur les incidents, reprise dans les fiches de version.</p>
+    </div>
+    <div class="card">
+      <h3>LitGPT — Lightning AI</h3>
+      <div class="chip-list"><span class="chip">★ ~13 800</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip">20+ architectures</span></div>
+      <p><strong>Le meilleur :</strong> le cadre maintenu et complet — recettes YAML, pré-entraînement / SFT / évaluation
+      en commandes, conversion GGUF intégrée.</p>
+      <p><strong>On emprunte :</strong> rien pour l'instant — il est gardé <strong>en réserve</strong> : le jour où le fichier
+      unique d'entraînement devient limitant, c'est lui qui prend le relais, sans migration à inventer.</p>
+    </div>
+    <div class="card">
+      <h3>LLMs-from-scratch — Raschka</h3>
+      <div class="chip-list"><span class="chip">★ ~110 000</span><span class="chip">Licence <b>Apache-2.0</b></span><span class="chip">~124 M pédagogique</span></div>
+      <p><strong>Le meilleur :</strong> la pédagogie — chaque brique (attention, tokenizer, pré-entraînement, SFT, DPO)
+      codée et expliquée pas à pas. C'est le code du livre « Build a Large Language Model From Scratch ».</p>
+      <p><strong>On emprunte :</strong> la référence d'apprentissage pour comprendre et adapter l'entraîneur ligne par ligne —
+      le complément théorique de MiniMind.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Nos choix, en synthèse</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Domaine</th><th>Choix retenu</th><th>Venu de</th></tr></thead>
+      <tbody>
+        <tr><td>Chaîne &amp; code</td><td>Base <strong>nanochat / nanoGPT</strong> + méthode <strong>MiniMind</strong> ; LitGPT en réserve</td><td>Karpathy · MiniMind · Lightning AI</td></tr>
+        <tr><td>Grandir sans tout re-régler</td><td>Le <strong>cadran unique</strong> : on choisit la profondeur, le reste est dérivé</td><td>nanochat</td></tr>
+        <tr><td>Données</td><td>Mélanges évolutifs + <strong>finition haute qualité</strong> en fin de run</td><td>SmolLM · OLMo</td></tr>
+        <tr><td>Vitesse</td><td><strong>Muon + QK-Norm</strong>, testés dès l'étape 0 — rien d'autre du speedrun (spécifique Nvidia)</td><td>modded-nanogpt</td></tr>
+        <tr><td>Dialogue &amp; alignement</td><td>Recettes SFT / DPO publiées, réglages de départ documentés</td><td>open-instruct (Tulu 3)</td></tr>
+        <tr><td>Évaluation</td><td><strong>lm-eval-harness</strong> + checkpoints intermédiaires + fiches complètes</td><td>Pythia · OLMo</td></tr>
+        <tr><td>Comprendre</td><td>Le manuel de référence à côté du code</td><td>Raschka</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>Regardés et écartés :</strong> <strong>llm.c</strong> et <strong>llama2.c</strong> (C/CUDA brut — rien à emprunter pour un entraîneur Python sous ROCm) ;
+    <strong>picotron</strong> et <strong>torchtitan</strong> (parallélisme pour grappes de GPU — nous avons <em>une</em> carte) ;
+    <strong>BabyLlama</strong> (petit projet académique peu maintenu, MiniMind couvre le même terrain en mieux).
+    Et la limite générale, dite plainement : tous ces projets sont nés sous CUDA. On emprunte des <strong>méthodes, des recettes
+    et du code PyTorch standard</strong> — jamais leurs optimisations matérielles. Chaque emprunt est validé à l'étape 0, sur la 7800 XT, ou écarté.</p>
   </div>
 </section>
 
@@ -792,10 +919,12 @@ footer p{color:var(--muted);font-size:.92rem}
     </div>
     <div class="card">
       <h3>2 · Benchmarks après chaque version</h3>
-      <p>HellaSwag et ARC (bon sens, questions simples), Lambada (complétion) ; pour le français,
+      <p>Exécutés avec <strong>lm-eval-harness</strong> (le harnais d'EleutherAI, celui de la suite Pythia — le standard de fait) :
+      HellaSwag et ARC (bon sens, questions simples), Lambada (complétion) ; pour le français,
       des jeux type <strong>FrenchBench</strong> plus un jeu de questions maison tenu constant d'une version à l'autre.
       Vision : questions sur un jeu d'images figé. Son : taux d'erreur de transcription sur Common Voice FR.
-      Outils : taux d'appels JSON valides et de bons choix d'outil sur des scénarios écrits à la main.</p>
+      Outils : taux d'appels JSON valides et de bons choix d'outil sur des scénarios écrits à la main.
+      Les checkpoints intermédiaires (~toutes les 30 min) sont eux aussi conservés et mesurés, pas seulement le modèle final.</p>
     </div>
     <div class="card">
       <h3>3 · Le test réel</h3>
@@ -884,7 +1013,10 @@ footer p{color:var(--muted);font-size:.92rem}
   </div>
 
   <p class="small">Sources vérifiées fin décembre 2026 : support officiel ROCm Linux de la RX 7800 XT / gfx1101 (documentation AMD, Ubuntu 24.04),
-  roues PyTorch ROCm, état de DirectML / torch-directml. Outils : nanoGPT / modded-nanogpt, LitGPT (Apache-2.0), MiniMind (référence de chaîne complète solo, écrite pour CUDA).
+  roues PyTorch ROCm, état de DirectML / torch-directml. Références vérifiées sur leurs dépôts GitHub : nanochat et nanoGPT (Karpathy, MIT),
+  modded-nanogpt (MIT), MiniMind (chaîne complète solo, écrite pour CUDA), SmolLM/SmolLM2 (Hugging Face, Apache-2.0),
+  OLMo et open-instruct (AI2, Apache-2.0), Pythia (EleutherAI, Apache-2.0), TinyLlama (Apache-2.0), LitGPT (Apache-2.0),
+  LLMs-from-scratch (Raschka, Apache-2.0).
   Données : FineWeb / FineWeb2, DCLM, The Stack v2, Common Voice — licences à revérifier au téléchargement de chaque source.
   Estimations de temps : calculées (6 × paramètres × tokens, 20–30 TFLOPS utiles supposés), à confirmer par le bench de l'étape 0.
   Plan complet rédigé le 29 décembre 2026 — version recalée sur le matériel local, qui remplace la version « location de GPU » du même jour.</p>
@@ -896,7 +1028,8 @@ footer p{color:var(--muted);font-size:.92rem}
   <div class="wrap">
     <p class="sig">Projet personnel de Patrik Skala — entraîné depuis zéro sur son propre matériel.</p>
     <p>Guide du projet « LLM personnel » : modèle de langage multimodal (texte, image, son, outils) construit étape par étape
-    sur un PC personnel — AMD RX 7800 XT 16 Go, Ubuntu + ROCm, 0 € de location. Référence de chaîne : MiniMind.
+    sur un PC personnel — AMD RX 7800 XT 16 Go, Ubuntu + ROCm, 0 € de location. Références : MiniMind, nanochat,
+    SmolLM, OLMo, Pythia, open-instruct — le meilleur de chacun, adapté à une carte AMD.
     Destination finale : tourner en local dans Orvoko.</p>
   </div>
 </footer>
