@@ -184,6 +184,30 @@ footer p{color:var(--muted);font-size:.92rem}
 .toc a{background:var(--surface);border:1px solid var(--border);color:var(--muted);text-decoration:none;
   border-radius:999px;padding:6px 13px;font-size:.87rem}
 .toc a:hover{color:var(--text);border-color:var(--border2)}
+
+/* ---------- Blocs de commandes & procédures ---------- */
+pre.blk{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:12px 0}
+pre.blk code{background:none;border:none;padding:0;font-size:.86rem;line-height:1.55;color:var(--text);white-space:pre;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+ol.proc{margin:.6em 0;padding-left:0;list-style:none;counter-reset:proc}
+ol.proc>li{counter-increment:proc;position:relative;padding:10px 0 10px 48px;border-bottom:1px dashed var(--border);color:var(--muted)}
+ol.proc>li:last-child{border-bottom:none}
+ol.proc>li::before{content:counter(proc);position:absolute;left:0;top:8px;width:31px;height:31px;border-radius:50%;
+  background:var(--surface2);border:1.5px solid var(--accent);color:var(--accent);font-weight:800;
+  display:flex;align-items:center;justify-content:center;font-size:.95rem}
+ol.proc>li strong{color:var(--text)}
+
+/* ---------- Cases à cocher de progression ---------- */
+.tasks{display:grid;gap:2px;margin:10px 0}
+label.task{display:flex;gap:11px;align-items:flex-start;padding:8px 10px;border-radius:10px;cursor:pointer;color:var(--muted)}
+label.task:hover{background:var(--surface2)}
+label.task input{width:19px;height:19px;flex:none;margin-top:2px;accent-color:var(--accent2);cursor:pointer}
+label.task input:checked~span{color:var(--faint);text-decoration:line-through}
+label.task span strong{color:var(--text)}
+label.task input:checked~span strong{color:var(--faint)}
+.prog{height:12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:8px}
+.prog>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--green));transition:width .3s}
+button.ghost{background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:9px;padding:6px 12px;cursor:pointer;font-size:.85rem}
+button.ghost:hover{color:var(--text);border-color:var(--border2)}
 </style>
 </head>
 <body>
@@ -195,9 +219,9 @@ footer p{color:var(--muted);font-size:.92rem}
       Mon LLM personnel
     </div>
     <nav aria-label="Sommaire">
-      <a href="#etapes">Étapes</a><a href="#materiel">Matériel</a><a href="#architecture">Architecture</a>
-      <a href="#donnees">Données</a><a href="#multimodal">Multimodal</a><a href="#outils">Outils</a>
-      <a href="#minimind">MiniMind</a><a href="#references">Références</a><a href="#evaluation">Évaluation</a>
+      <a href="#etapes">Étapes</a><a href="#evoluer">Évoluer</a><a href="#materiel">Matériel</a><a href="#installation">Installation</a><a href="#architecture">Architecture</a>
+      <a href="#donnees">Données</a><a href="#entrainement">Entraînement</a><a href="#multimodal">Multimodal</a><a href="#outils">Outils</a>
+      <a href="#export">Export</a><a href="#checklist">Checklist</a><a href="#references">Références</a><a href="#evaluation">Évaluation</a>
     </nav>
     <button id="themeBtn" type="button" aria-label="Basculer clair / sombre">☾ / ☀</button>
   </div>
@@ -234,6 +258,9 @@ footer p{color:var(--muted);font-size:.92rem}
 
     <div class="toc">
       <a href="#etapes">La trajectoire en 7 étapes</a>
+      <a href="#evoluer">Faire évoluer sans recommencer</a>
+      <a href="#installation">Installation pas à pas</a>
+      <a href="#checklist">La checklist maîtresse</a>
       <a href="#references">Le meilleur de ce qui se fait</a>
       <a href="#premiere-etape">La première étape concrète</a>
       <a href="#limites">Les limites, dites plainement</a>
@@ -368,6 +395,130 @@ footer p{color:var(--muted);font-size:.92rem}
   courbe de perte surveillée.</p>
 </section>
 
+<!-- ================= ÉVOLUER SANS RECOMMENCER ================= -->
+<section id="evoluer">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3fb97f" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg></div>
+    <div>
+      <h2>Faire évoluer son modèle sans repartir de zéro</h2>
+      <p class="sec-sub">C'est le fil rouge de tout le projet : <strong style="color:var(--text)">rien ne se jette, tout se reprend, tout se versionne.</strong>
+      Un entraînement interrompu se reprend, un modèle existant continue d'apprendre, une nouvelle taille réutilise tout sauf les poids,
+      une nouvelle modalité se branche sur un cœur intact. Voici, concrètement, comment chaque type d'évolution fonctionne — et ce qu'il ne faut pas croire.</p>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>1 · Reprendre un entraînement interrompu</h3>
+      <p>Coupure de courant, plantage, pause volontaire de trois semaines : <strong>on ne relance jamais un run depuis le début.</strong>
+      Chaque checkpoint (toutes les ~30 minutes) contient <strong>tout</strong> ce qu'il faut pour repartir exactement où on s'était arrêté :</p>
+      <ul class="tight">
+        <li>les <strong>poids</strong> du modèle ;</li>
+        <li>l'<strong>état de l'optimiseur</strong> (sans lui, la reprise repart « à froid » et la perte remonte) ;</li>
+        <li>la position du <strong>planificateur de taux d'apprentissage</strong> et le <strong>numéro de pas</strong> ;</li>
+        <li>la <strong>graine aléatoire</strong> et une copie de la <strong>configuration du run</strong>.</li>
+      </ul>
+      <pre class="blk"><code># Reprise exacte, après n'importe quelle interruption :
+python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code></pre>
+      <p>Perte maximale en cas de crash : l'intervalle entre deux checkpoints, soit ~30 minutes de calcul. Le test de reprise se fait
+      <strong>exprès</strong> dès l'étape 0 : on tue un entraînement en cours, on relance avec <code>--resume</code>, on vérifie que la perte continue sa courbe sans saut.</p>
+    </div>
+    <div class="card">
+      <h3>2 · Continuer un modèle existant (entraînement continu)</h3>
+      <p>Le modèle V1 marche, et trois mois plus tard on veut lui apprendre de nouvelles données (un nouveau corpus, un domaine en plus) :
+      on repart <strong>de ses poids</strong>, pas de zéro. C'est un nouvel entraînement, plus court et plus doux :</p>
+      <ul class="tight">
+        <li><strong>Taux d'apprentissage réduit</strong> : un pic à ~20–30 % du taux initial, puis décroissance — on ajuste, on ne réapprend pas tout.</li>
+        <li><strong>Parade à l'oubli catastrophique</strong> : un modèle qui ne lit que du nouveau finit par désapprendre l'ancien. On mélange donc <strong>5 à 10 % de données anciennes</strong> dans le nouveau corpus (le « replay »).</li>
+        <li><strong>Évaluation avant / après sur le même jeu figé</strong> : si la nouvelle version régresse sur l'ancien, on le voit dans la fiche — et on garde l'ancienne version, intacte, comme référence.</li>
+        <li>Le résultat devient une <strong>nouvelle version</strong> (V1.1, V1.2…), jamais un écrasement de la précédente.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">3 · Grandir : passer de 40 M à 150 M, puis 350 M</h3>
+  <p class="muted" style="max-width:76ch">Changer de taille, c'est le seul moment où l'on réentraîne « depuis zéro » — mais uniquement les poids.
+  Tout le reste, c'est-à-dire tout ce qui coûte du temps humain et des erreurs, est réutilisé tel quel :</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Élément</th><th>Quand on change de taille</th><th>Détail</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Tokenizer</strong></td><td><span class="tag ok">Réutilisé tel quel</span></td><td>Le même BPE 32–50 k sert du 40 M au 350 M — c'est pour ça qu'il est entraîné sérieusement dès l'étape 0.</td></tr>
+        <tr><td><strong>Données &amp; pipeline</strong></td><td><span class="tag ok">Réutilisés tels quels</span></td><td>Mêmes corpus, même nettoyage, même déduplication, même jeu de validation figé : les versions restent comparables entre elles.</td></tr>
+        <tr><td><strong>Code du modèle &amp; de l'entraîneur</strong></td><td><span class="tag ok">Réutilisé tel quel</span></td><td>Seule la configuration de taille change (largeur, couches, contexte).</td></tr>
+        <tr><td><strong>Hyperparamètres</strong></td><td><span class="tag ok">Dérivés automatiquement</span></td><td>Le « cadran unique » de nanochat : on choisit la profondeur, largeur / taux d'apprentissage / horizon sont calculés par des règles de mise à l'échelle — pas de re-réglage au jugé.</td></tr>
+        <tr><td><strong>Évaluation</strong></td><td><span class="tag ok">Réutilisée telle quelle</span></td><td>Mêmes benchmarks, mêmes prompts de contrôle : la progression d'une taille à l'autre se mesure, elle ne se devine pas.</td></tr>
+        <tr><td><strong>Les poids</strong></td><td><span class="tag bad">Réentraînés</span></td><td>Voir l'encadré ci-dessous : c'est la seule chose qui repart de zéro, et il faut le savoir.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <p><strong>Dit honnêtement :</strong> les poids d'un modèle de 150 M <strong>ne se recopient pas</strong> dans un modèle de 350 M.
+    Les formes ne correspondent pas — plus de couches, plus de largeur — donc la grande taille s'entraîne depuis des poids aléatoires,
+    avec le pipeline déjà prouvé. Ce n'est pas « tout recommencer » : le risque méthodologique a déjà été payé par la petite taille.
+    Et la façon la plus rentable de « grandir » reste souvent de <strong>continuer la même taille sur plus de tokens</strong> (le surentraînement, §Architecture) :
+    là, les poids, eux, se gardent.</p>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Options avancées — à tenter en expérience séparée, jamais en chemin critique</h3>
+      <ul class="tight">
+        <li><strong>Croissance progressive des poids</strong> (type Net2Net / bert2BERT / LiGO) : initialiser la grande taille à partir de la petite en élargissant / empilant les couches de façon à préserver la fonction apprise. Gain de temps réel quand ça marche, mais mise au point délicate et bugs silencieux possibles.</li>
+        <li><strong>Distillation</strong> : le nouveau modèle apprend aussi à imiter les sorties de l'ancien. Utile en complément, gain limité à nos tailles.</li>
+        <li><strong>Allonger le contexte</strong> d'un modèle existant (mise à l'échelle RoPE + courte reprise d'entraînement) : la seule « extension » qui garde 100 % des poids, en quelques heures.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>4 · Ajouter une modalité sans toucher au cœur</h3>
+      <p>Vision (étape 4) et son (étape 5) suivent le même principe protecteur : <strong>le cœur texte est gelé</strong>,
+      seul le connecteur de la nouvelle modalité apprend (voir la section Multimodal). Le modèle qui savait écrire continue de savoir écrire —
+      on lui ajoute un sens, on ne le rééduque pas. Chaque modalité ajoutée produit une <strong>nouvelle version du système complet</strong>
+      dans le registre, avec le cœur d'origine toujours récupérable séparément.</p>
+      <p>Le même réflexe vaut pour les expériences risquées (nouveau mélange de données, nouvel optimiseur) :
+      on expérimente sur une <strong>copie</strong> ou une petite taille, jamais sur la seule version qui marche.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">5 · Le registre de versions : la mémoire du projet</h3>
+  <p class="muted" style="max-width:76ch">Chaque version du modèle a une ligne dans un registre (un simple fichier <code>REGISTRE.md</code> dans le projet)
+  et une fiche complète : taille, base de départ, données, configuration, durée réelle, scores, exemples bruts. C'est ce qui rend toutes les évolutions ci-dessus sûres :
+  on sait toujours <strong>d'où vient chaque modèle, ce qu'il vaut, et comment le reproduire</strong>.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Version</th><th>Contenu</th><th>Part de</th><th>Perte de validation</th><th>Statut</th></tr></thead>
+      <tbody>
+        <tr><td class="n">v0.1</td><td>Mini-modèle 40 M — preuve de chaîne</td><td class="n">zéro</td><td class="n">notée à l'étape 0</td><td><span class="tag ok">Référence chaîne</span></td></tr>
+        <tr><td class="n">v1.0</td><td>Cœur texte 150 M pré-entraîné</td><td class="n">zéro</td><td class="n">mesurée, benchmarks joints</td><td><span class="tag ok">Base de tout le reste</span></td></tr>
+        <tr><td class="n">v1.1</td><td>v1.0 + SFT (dialogue)</td><td class="n">v1.0</td><td class="n">— (évaluée en dialogue)</td><td><span class="tag ok">Assistant</span></td></tr>
+        <tr><td class="n">v1.2</td><td>v1.1 + DPO (alignement)</td><td class="n">v1.1</td><td class="n">—</td><td><span class="tag ok">Assistant poli</span></td></tr>
+        <tr><td class="n">v1.3</td><td>v1.2 + entraînement continu (nouvelles données)</td><td class="n">v1.2</td><td class="n">avant / après comparés</td><td><span class="tag mid">À évaluer avant adoption</span></td></tr>
+        <tr><td class="n">v2.0</td><td>Cœur 350 M (nouveaux poids, même pipeline)</td><td class="n">zéro — pipeline de v1.x</td><td class="n">comparée à v1.0, même jeu</td><td><span class="tag mid">Étape 3</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>6 · Tout est rejouable : un fichier de configuration par run</h3>
+      <ul class="tight">
+        <li>Chaque run est décrit par <strong>un seul fichier de configuration</strong> (taille, taux d'apprentissage, données et proportions, graine, nombre de tokens) : relancer le run = relancer la commande avec ce fichier.</li>
+        <li>La configuration est <strong>copiée automatiquement</strong> dans le dossier du run, avec les journaux et les courbes : dans six mois, on sait encore exactement ce qui a produit ce modèle.</li>
+        <li>On note aussi les <strong>versions logicielles</strong> (PyTorch, ROCm) et l'<strong>identité du corpus</strong> (sources + date de préparation) : si ce n'est pas dans la configuration ou la fiche, ça n'existe pas.</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:color-mix(in srgb,var(--red) 42%,var(--border))">
+      <h3>⚠️ Les pièges qui font « tout recommencer »</h3>
+      <ul class="tight">
+        <li><strong>Écraser la version précédente</strong> « pour gagner de la place » : toujours écrire la nouvelle version à côté, archiver l'ancienne sur le NAS.</li>
+        <li><strong>Modifier le tokenizer en cours de route</strong> (même « juste un token ») : tous les poids existants deviennent incompatibles. Le vocabulaire se fige dès l'étape 0, tokens spéciaux compris.</li>
+        <li><strong>Un checkpoint sans l'état de l'optimiseur</strong> : la reprise repart à froid et des jours de calcul peuvent être perdus.</li>
+        <li><strong>Entraîner en continu sans rejouer d'anciennes données</strong> : le modèle oublie — c'est l'oubli catastrophique, silencieux si on ne mesure pas avant / après.</li>
+        <li><strong>Renommer ou déplacer un modèle sans mettre à jour le registre</strong> : un modèle dont on a perdu la fiche est un modèle perdu.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <!-- ================= MATÉRIEL ================= -->
 <section id="materiel">
   <div class="sec-head">
@@ -424,6 +575,124 @@ footer p{color:var(--muted);font-size:.92rem}
         <li>Gardé uniquement pour les toutes petites choses : valider un format, jouer avec le mini-modèle de l'étape 0.</li>
         <li>WSL2 (Linux dans Windows) est aussi écarté : support ROCm plus étroit et plus de friction qu'un vrai Linux.</li>
       </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= INSTALLATION ================= -->
+<section id="installation">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5b8cff" stroke-width="2" stroke-linecap="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg></div>
+    <div>
+      <h2>Mise en route : l'environnement et le projet, pas à pas</h2>
+      <p class="sec-sub">Ce que la section Matériel décide, cette section l'exécute. Objectif de la mise en route :
+      un PC qui démarre sous Ubuntu, PyTorch qui voit la RX 7800 XT, et un dossier de projet propre où tout le reste va vivre.
+      Rien ici n'est irréversible, et Windows reste intact du début à la fin.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Étape A · Installer Ubuntu 24.04 à côté de Windows</h3>
+    <ol class="proc">
+      <li><strong>Sauvegarder</strong> ce qui compte sous Windows (au cas où, comme toujours avant de toucher aux partitions).</li>
+      <li><strong>Choisir l'emplacement</strong> : un <strong>disque/SSD dédié</strong> si disponible (le plus propre : zéro contact avec le disque Windows), sinon l'installeur Ubuntu propose « Installer à côté de Windows » et réduit la partition Windows sans y toucher.</li>
+      <li><strong>Installer depuis une clé USB</strong> Ubuntu 24.04, redémarrer : un menu (GRUB) propose désormais <strong>Windows ou Ubuntu</strong> à chaque démarrage.</li>
+      <li><strong>Vérifier le pilote libre</strong> : sous Ubuntu, <code>lspci | grep -i amd</code> doit lister la RX 7800 XT. La carte RDNA 3 est gérée par le pilote <code>amdgpu</code> intégré au noyau récent d'Ubuntu 24.04 — rien à installer pour l'affichage.</li>
+    </ol>
+    <div class="callout warn">
+      <p><strong>⚠️ Piège — Secure Boot :</strong> s'il est activé dans le BIOS, il peut bloquer certains modules du pilote.
+      Si l'installation ROCm ci-dessous échoue sans explication claire, c'est le premier suspect : le désactiver dans le BIOS le temps de l'installation, ou signer les modules comme le propose l'installeur.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Étape B · Installer ROCm et PyTorch ROCm</h3>
+    <p>Procédure officielle AMD pour Ubuntu 24.04 (les numéros de version évoluent : prendre ceux de la documentation AMD du moment,
+    la structure des commandes ne change pas).</p>
+    <pre class="blk"><code># 1 · Outils de base
+sudo apt update && sudo apt install -y git python3-venv python3-pip wget curl
+
+# 2 · ROCm via le paquet amdgpu-install (exemple : ROCm 6.2 — adapter la version)
+wget https://repo.radeon.com/amdgpu-install/6.2.2/ubuntu/noble/amdgpu-install_6.2.60202-1_all.deb
+sudo apt install ./amdgpu-install_6.2.60202-1_all.deb
+sudo amdgpu-install --usecase=rocm
+
+# 3 · Donner à mon compte l'accès au GPU, puis se reconnecter
+sudo usermod -aG render,video $USER
+
+# 4 · La carte doit apparaître ici, avant même PyTorch :
+rocm-smi</code></pre>
+    <pre class="blk"><code># 5 · Environnement Python isolé du projet (jamais dans le système)
+python3 -m venv ~/mon-llm/venv
+source ~/mon-llm/venv/bin/activate
+
+# 6 · PyTorch, roue ROCm (adapter l'index à la version ROCm installée)
+pip install --upgrade pip
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.2</code></pre>
+    <div class="callout warn">
+      <p><strong>⚠️ Piège — ne jamais mélanger :</strong> une roue PyTorch <strong>CUDA</strong> et une roue <strong>ROCm</strong> dans le même environnement,
+      c'est l'échec garanti et incompréhensible. Un seul environnement virtuel par projet, créé proprement, et on n'y touche plus.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Étape C · Le test de vérité : PyTorch voit-il la carte ?</h3>
+    <p><strong>Tant que ce test n'est pas vert, on ne va pas plus loin</strong> — c'est le fondement de tout le reste du guide.</p>
+    <pre class="blk"><code>import torch
+
+print(torch.cuda.is_available())   # doit afficher : True
+                                   # (sous ROCm, l'API garde le nom « cuda » — c'est normal)
+print(torch.get_device_name(0))    # doit afficher : Radeon RX 7800 XT
+
+# Un vrai calcul sur la carte, en BF16 :
+x = torch.randn(4096, 4096, device='cuda', dtype=torch.bfloat16)
+print((x @ x).shape)               # torch.Size([4096, 4096]) = la carte calcule</code></pre>
+    <div class="tasks">
+      <label class="task"><input type="checkbox" data-k="verif-rocm-smi"><span><code>rocm-smi</code> liste la RX 7800 XT (température, mémoire)</span></label>
+      <label class="task"><input type="checkbox" data-k="verif-torch"><span><code>torch.cuda.is_available()</code> → <code>True</code> et le nom de la carte s'affiche</span></label>
+      <label class="task"><input type="checkbox" data-k="verif-matmul"><span>Le produit matriciel BF16 ci-dessus réussit sur le GPU</span></label>
+      <label class="task"><input type="checkbox" data-k="verif-sdpa"><span>Un appel d'attention <strong>SDPA</strong> (<code>F.scaled_dot_product_attention</code>) fonctionne sur la carte</span></label>
+      <label class="task"><input type="checkbox" data-k="verif-compile"><span><code>torch.compile</code> sur un mini-modèle : testé — activé seulement s'il passe sans erreur sous ROCm</span></label>
+      <label class="task"><input type="checkbox" data-k="verif-bnb"><span>Bonus non bloquant : l'optimiseur 8-bit (bitsandbytes) testé — sinon, AdamW classique, le repli garanti</span></label>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Étape D · La structure du projet : un dossier, tout dedans</h3>
+  <p class="muted" style="max-width:76ch">On crée le projet une fois, proprement. Chaque dossier a un rôle, et c'est cette organisation —
+  plus que n'importe quel outil — qui permet de ne jamais rien perdre ni recommencer.</p>
+  <div class="diagram">
+    <pre class="blk" style="margin:0;text-align:left"><code>mon-llm/
+├─ configs/         # un fichier de configuration par run (taille, LR, données, graine)
+├─ data/            # scripts de préparation + corpus tokenisés .bin (train / validation)
+├─ tokenizer/       # tokenizer.json + sa fiche (corpus d'entraînement, vocabulaire, date)
+├─ model.py         # l'architecture (RoPE, GQA, SwiGLU, RMSNorm…)
+├─ train.py         # la boucle d'entraînement, checkpoints et reprise (--resume)
+├─ generate.py      # génération de texte + tests de fumée
+├─ eval.py          # perte de validation + lancement des benchmarks
+├─ export_gguf.py   # conversion d'un checkpoint en GGUF pour Orvoko
+├─ runs/            # un dossier par run : configuration copiée, journaux, courbes
+├─ checkpoints/     # poids + état de l'optimiseur (copie de sauvegarde sur le NAS)
+└─ REGISTRE.md      # la fiche de chaque version du modèle (voir « Évoluer »)</code></pre>
+    <div class="cap">Le projet est un dépôt Git local dès le premier jour : le code et les configurations sont versionnés.
+    Les gros fichiers (corpus, checkpoints) restent hors Git, archivés sur le NAS — mais leurs fiches, elles, sont dans le dépôt.</div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Réglages de confort à faire une fois</h3>
+      <ul class="tight">
+        <li><strong>Désactiver la mise en veille</strong> automatique d'Ubuntu : un run de 2 jours ne doit pas s'endormir au bout de 20 minutes.</li>
+        <li><strong>Lancer les entraînements dans <code>tmux</code></strong> : la session survit à la fermeture du terminal ou à une déconnexion.</li>
+        <li><strong>Surveiller la carte</strong> avec <code>rocm-smi</code> (température, charge, mémoire) pendant les premiers runs.</li>
+        <li><strong>Prévoir l'espace disque</strong> : corpus (~8 Go par 4 Md de tokens) + checkpoints (un dossier par sauvegarde gardée) — le NAS sert d'archive froide.</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:color-mix(in srgb,var(--red) 42%,var(--border))">
+      <h3>⚠️ Piège — « sauvegarder avant de fermer »</h3>
+      <p>Avant d'éteindre le PC ou de quitter Ubuntu en plein projet : vérifier que le dernier checkpoint est <strong>écrit et complet</strong>
+      (le dossier existe, la taille est stable, le fichier d'état est présent), et que la fiche du run est à jour dans <code>runs/</code>.
+      Un entraînement dont on a perdu l'état de l'optimiseur ne « reprend » pas : il recommence. Trente secondes de vérification
+      contre des jours de calcul.</p>
     </div>
   </div>
 </section>
@@ -602,6 +871,22 @@ footer p{color:var(--muted);font-size:.92rem}
     <div class="node"><div class="t">5 · Validation figée</div><div class="d">Un échantillon mis de côté dès le début, jamais entraîné : la mesure honnête des progrès</div></div>
   </div>
 
+  <h3 style="margin-top:28px">Entraîner le tokenizer BPE maison</h3>
+  <p class="muted" style="max-width:76ch">Le tokenizer se fabrique <strong style="color:var(--text)">avant</strong> la tokenisation du corpus — et il ne changera plus jamais ensuite
+  (voir la section « Évoluer » : changer de tokenizer invalide tous les poids). Quatre temps :</p>
+  <ol class="proc">
+    <li><strong>Préparer un échantillon représentatif</strong> : quelques Go de texte tirés du corpus nettoyé, dans les mêmes proportions que le mélange final (~45 % FR, ~40 % EN, ~15 % code). Un tokenizer entraîné sur un échantillon faussé découpe mal tout le reste.</li>
+    <li><strong>Réserver les tokens spéciaux dès le départ</strong> : fin de texte, marqueurs de dialogue (<code>&lt;|user|&gt;</code>, <code>&lt;|assistant|&gt;</code>), marqueurs d'outils (<code>&lt;tool_call&gt;</code>, <code>&lt;/tool_call&gt;</code>, <code>&lt;tool_response&gt;</code>), marqueurs de réflexion (<code>&lt;think&gt;</code>…) — <strong>plus une réserve de tokens libres</strong> pour les besoins futurs. Ils ne serviront qu'aux étapes 2 et 6, mais ils doivent exister dès l'étape 0.</li>
+    <li><strong>Entraîner le BPE</strong> à 32 000–50 000 tokens (bibliothèque <code>tokenizers</code> de Hugging Face ou SentencePiece), puis <strong>mesurer la fertilité</strong> : nombre moyen de tokens par mot, en français et en anglais. Objectif : le français ne doit pas coûter plus de ~1,3× l'anglais — sinon, enrichir la part française de l'échantillon et réentraîner (c'est le seul moment où c'est gratuit).</li>
+    <li><strong>Sauver et ficher</strong> : <code>tokenizer.json</code> part dans le dossier <code>tokenizer/</code> du projet, accompagné de sa fiche (date, corpus, taille de vocabulaire, fertilités mesurées). Une copie du tokenizer est ensuite <strong>incluse dans chaque dossier de checkpoint</strong>.</li>
+  </ol>
+  <div class="callout warn">
+    <p><strong>⚠️ Piège — le tokenizer et les poids forment un couple inséparable :</strong> un modèle entraîné avec un tokenizer
+    ne sait lire <em>que</em> ce tokenizer-là. Perdre le fichier, ou « juste corriger un token », rend tous les checkpoints inutilisables.
+    D'où la règle : le tokenizer est archivé <strong>avec</strong> chaque version du modèle (dans le checkpoint et dans l'export GGUF, qui l'embarque),
+    jamais dans un coin séparé du disque.</p>
+  </div>
+
   <div class="callout">
     <p><strong>Le mélange évolue pendant le run — le pré-entraînement se fait en deux temps</strong> (recette empruntée à
     <strong>OLMo</strong> et <strong>SmolLM</strong>, voir la section Références) : le gros du volume d'abord, sur le mélange large ;
@@ -616,6 +901,88 @@ footer p{color:var(--muted);font-size:.92rem}
   </div>
   <p class="small">Dialogue (étape 2) : jeux ouverts type SmolTalk, OpenAssistant (conversations humaines, multilingue) et Tulu 3 SFT,
   filtrés et en partie traduits pour le français — plus des exemples écrits à la main pour les comportements vraiment voulus.</p>
+</section>
+
+<!-- ================= ENTRAÎNEMENT ================= -->
+<section id="entrainement">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5b8cff" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg></div>
+    <div>
+      <h2>La boucle d'entraînement, concrètement</h2>
+      <p class="sec-sub">Les réglages sont dans la section Architecture ; ici, c'est le déroulé pratique d'un entraînement —
+      avant, pendant, après — et la façon dont un run de plusieurs jours survit à la vraie vie d'un PC personnel.</p>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Avant de lancer le vrai run : deux tests qui coûtent des minutes et sauvent des jours</h3>
+      <ol class="proc">
+        <li><strong>Le test de surapprentissage</strong> : entraîner le modèle sur <strong>un seul lot</strong> de données, répété. La perte doit s'effondrer vers zéro. Si elle ne descend pas, le code a un bug (architecture, masque, taux d'apprentissage) — et aucun long run ne le réparera.</li>
+        <li><strong>Le smoke run</strong> : 100 à 200 pas sur le vrai corpus, avec génération d'un échantillon à la fin. On vérifie : la perte descend, la mémoire vidéo tient, la vitesse (tokens/seconde) est celle attendue, le texte généré n'est pas du bruit pur.</li>
+      </ol>
+      <p>Seulement après ces deux tests verts, on lance le run complet — avec la commande et la configuration consignées dans le dossier du run.</p>
+    </div>
+    <div class="card">
+      <h3>Pendant le run : surveiller, pas deviner</h3>
+      <ul class="tight">
+        <li><strong>Journaux toutes les ~20 pas</strong> : perte d'entraînement, taux d'apprentissage courant, vitesse en tokens/seconde, mémoire vidéo utilisée.</li>
+        <li><strong>Perte de validation périodique</strong> sur le jeu figé : c'est elle, pas la perte d'entraînement, qui dit si le modèle progresse vraiment.</li>
+        <li><strong>Une génération d'échantillon à chaque checkpoint</strong>, sur des invites fixes : on voit le texte s'améliorer (ou se dégrader) au fil du run, à invites égales.</li>
+        <li><strong>Run lancé sous <code>tmux</code></strong>, veille désactivée, <code>rocm-smi</code> consulté de temps en temps (température, charge).</li>
+      </ul>
+      <div class="callout warn">
+        <p><strong>⚠️ Piège — la perte explose ou devient NaN :</strong> ne pas « laisser tourner en espérant que ça se calme ».
+        Arrêter, reprendre au dernier checkpoint sain avec un taux d'apprentissage réduit et le <strong>plafonnement de gradient</strong>
+        (<code>clip_grad_norm_</code> à 1,0) vérifié — et noter l'incident dans la fiche du run, comme le fait TinyLlama dans son journal public.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Le checkpoint complet — et la reprise</h3>
+    <p>Un checkpoint n'est pas « les poids ». C'est l'état <strong>entier</strong> de l'entraînement, sauvegardé toutes les ~30 minutes
+    et après chaque phase importante :</p>
+    <div class="chip-list">
+      <span class="chip">Poids du modèle</span><span class="chip">État de l'optimiseur</span><span class="chip">Planificateur LR + n° de pas</span>
+      <span class="chip">Graine aléatoire</span><span class="chip">Configuration du run</span><span class="chip">Copie du tokenizer</span>
+      <span class="chip">Perte de validation au moment de la sauvegarde</span>
+    </div>
+    <pre class="blk"><code># Lancer un run (la configuration fait foi) :
+python train.py --config configs/v1-150m.yaml
+
+# Reprendre après une coupure, une pause, un plantage — exactement où on en était :
+python train.py --config configs/v1-150m.yaml --resume checkpoints/dernier</code></pre>
+    <p>Les deux ou trois derniers checkpoints sont conservés sur le PC, les checkpoints « jalons » (fin de phase, meilleur score)
+    sont copiés sur le NAS. Le détail du principe est dans la section « Évoluer » : <strong>on ne recommence jamais un run, on le reprend.</strong></p>
+  </div>
+
+  <h3 style="margin-top:28px">Puis le dialogue : SFT et DPO, mode d'emploi (étape 2)</h3>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Le SFT — apprendre à répondre</h3>
+      <ol class="proc">
+        <li><strong>Figer le format de dialogue</strong> : un seul gabarit, utilisé partout — entraînement, évaluation, inférence dans Orvoko. Exemple : <code>&lt;|user|&gt;</code> question <code>&lt;|assistant|&gt;</code> réponse, terminée par le token de fin. Les marqueurs existent déjà dans le tokenizer (réservés dès l'étape 0).</li>
+        <li><strong>Préparer les exemples</strong> : conversations des jeux ouverts (SmolTalk, OpenAssistant, Tulu 3 SFT) filtrées, part française renforcée, plus les exemples maison. Chaque exemple est rendu dans le gabarit figé, et rien d'autre.</li>
+        <li><strong>Masquer la perte</strong> : la perte n'est calculée que sur les tokens de la <strong>réponse</strong> — le modèle apprend à produire des réponses, pas à réciter les questions.</li>
+        <li><strong>Réglages doux</strong> : taux d'apprentissage ~10× plus faible que le pré-entraînement, 2–3 passages sur le corpus de dialogue, séquences de 2 048 tokens. Quelques heures sur la 7800 XT.</li>
+        <li><strong>Mesurer le format</strong> : taux de réponses bien formées (le modèle s'arrête au bon token, ne continue pas la conversation tout seul) sur un jeu de questions fixes.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Le DPO — apprendre à préférer</h3>
+      <ol class="proc">
+        <li><strong>Construire des paires</strong> : pour une même consigne, une réponse <strong>choisie</strong> et une réponse <strong>rejetée</strong> (plus mauvaise : hors sujet, mal formée, impolie, absurde acceptée…). Quelques milliers de paires suffisent à cette échelle.</li>
+        <li><strong>Entraîner brièvement</strong> : 1 passage, taux d'apprentissage très faible, paramètre β ≈ 0,1 (réglages de départ d'open-instruct / Tulu 3). Le modèle de départ du DPO est <strong>le modèle SFT figé en référence</strong> : on mesure l'écart à lui, on ne le remplace pas pendant le run.</li>
+        <li><strong>Comparer avant / après</strong> sur les mêmes consignes : politesse, respect du format, refus des demandes absurdes. Si le DPO dégrade, on garde le SFT — la version précédente est intacte.</li>
+      </ol>
+      <div class="callout warn">
+        <p><strong>⚠️ Pièges classiques :</strong> faire du DPO sur un modèle dont le SFT n'est pas encore propre (le DPO polit, il n'apprend pas à répondre) ;
+        et surtout, utiliser à l'inférence un format de dialogue <strong>légèrement différent</strong> de celui du SFT — le modèle paraît alors « ne pas répondre »
+        alors qu'on ne lui parle tout simplement pas dans son format.</p>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ================= MULTIMODAL ================= -->
@@ -735,6 +1102,64 @@ footer p{color:var(--muted);font-size:.92rem}
       et un petit modèle qui hallucine ne doit jamais être branché à des actions sensibles sans validation.
       Même règle que partout dans ce projet : jamais d'action irréversible sur la seule parole du modèle.</p>
     </div>
+  </div>
+</section>
+
+<!-- ================= EXPORT / ORVOKO ================= -->
+<section id="export">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38d6c4" stroke-width="2" stroke-linecap="round"><path d="M12 3v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4 19h16"/></svg></div>
+    <div>
+      <h2>Génération, export GGUF et test dans Orvoko</h2>
+      <p class="sec-sub">Un checkpoint qui dort dans un dossier ne sert à rien : la chaîne se termine quand le modèle
+      <strong style="color:var(--text)">répond dans Orvoko</strong>. Voici le trajet complet, du checkpoint au modèle utilisable au quotidien.</p>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>1 · Générer et passer les tests de fumée</h3>
+      <pre class="blk"><code>python generate.py --checkpoint checkpoints/v1.0 \
+  --prompt "La capitale de la France est" \
+  --temperature 0.8 --top-p 0.95 --max-tokens 200</code></pre>
+      <p>Avant tout export, le checkpoint passe une batterie de <strong>tests de fumée</strong> — rapides, toujours les mêmes,
+      sur des invites fixes conservées dans le projet :</p>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" data-k="smoke-completion"><span><strong>Complétion simple</strong> en français et en anglais : texte cohérent, dans la bonne langue</span></label>
+        <label class="task"><input type="checkbox" data-k="smoke-repetition"><span><strong>Pas de boucle de répétition</strong> sur 500 tokens générés</span></label>
+        <label class="task"><input type="checkbox" data-k="smoke-eos"><span><strong>Arrêt propre</strong> : le modèle émet le token de fin et s'arrête (après le SFT)</span></label>
+        <label class="task"><input type="checkbox" data-k="smoke-greedy"><span><strong>Mode glouton</strong> (température 0) stable et reproductible : même invite, même sortie</span></label>
+        <label class="task"><input type="checkbox" data-k="smoke-long"><span><strong>Contexte long</strong> : pas d'effondrement en fin de fenêtre (2 048 tokens en V1)</span></label>
+      </div>
+      <p>Un test de fumée qui échoue se règle <strong>ici</strong>, sur le checkpoint — jamais après l'export, où le même défaut serait plus dur à diagnostiquer.</p>
+    </div>
+    <div class="card">
+      <h3>2 · Convertir en GGUF — le format d'Orvoko</h3>
+      <ol class="proc">
+        <li><strong>Partir du checkpoint évalué</strong> — celui dont la fiche donne les scores, pas « le dernier fichier venu ».</li>
+        <li><strong>Convertir</strong> avec le script du projet (sur le principe du <code>convert_hf_to_gguf.py</code> de llama.cpp, ou la conversion intégrée de LitGPT) : le GGUF embarque les poids, <strong>le tokenizer</strong> et les métadonnées (architecture, taille de contexte, nom de la version).</li>
+        <li><strong>Produire les quantifications utiles</strong> : F16 (la référence, pour comparer), Q8_0 (quasi sans perte), Q4_K_M (l'usage quotidien : ~40 % de la taille, perte faible à nos tailles).</li>
+        <li><strong>Nommer sans ambiguïté</strong> : <code>mon-llm-v1.1-q4_k_m.gguf</code> — version du registre + quantification, jamais « modele-final-v2-vraifinal.gguf ».</li>
+      </ol>
+      <div class="callout warn">
+        <p><strong>⚠️ Piège :</strong> exporter puis <strong>supprimer le checkpoint source</strong> pour « faire de la place ».
+        Le GGUF est un format d'inférence : on ne reprend pas un entraînement depuis un GGUF. Le checkpoint complet reste
+        l'original — archivé sur le NAS — le GGUF n'en est qu'une copie de lecture.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>3 · Le test dans Orvoko : la fin réelle de la chaîne</h3>
+    <div class="tasks">
+      <label class="task"><input type="checkbox" data-k="orvoko-charge"><span>Le GGUF <strong>se charge</strong> dans Orvoko sans erreur (architecture reconnue, tokenizer lu)</span></label>
+      <label class="task"><input type="checkbox" data-k="orvoko-prompts"><span>Les <strong>invites fixes</strong> des tests de fumée donnent les mêmes réponses que <code>generate.py</code> (aux réglages d'échantillonnage près)</span></label>
+      <label class="task"><input type="checkbox" data-k="orvoko-vitesse"><span>La <strong>vitesse de génération</strong> sur le Mac / le PC est mesurée et notée dans la fiche (tokens/seconde)</span></label>
+      <label class="task"><input type="checkbox" data-k="orvoko-dialogue"><span>Pour une version « assistant » : une vraie conversation de quelques échanges, jugée à la main</span></label>
+      <label class="task"><input type="checkbox" data-k="orvoko-fiche"><span>La <strong>fiche de version</strong> est complétée (export, quantifications, vitesses) et le GGUF archivé sur le NAS à côté du checkpoint</span></label>
+    </div>
+    <p>Tant que cette liste n'est pas cochée, la version est « entraînée » — pas « livrée ». C'est la même discipline que pour les autres projets :
+    fichiers en ligne et tests verts ne valent pas parcours complet prouvé.</p>
   </div>
 </section>
 
@@ -934,6 +1359,122 @@ footer p{color:var(--muted);font-size:.92rem}
   </div>
 </section>
 
+<!-- ================= CHECKLIST MAÎTRESSE ================= -->
+<section id="checklist">
+  <div class="sec-head">
+    <div class="sec-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3fb97f" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg></div>
+    <div>
+      <h2>La checklist maîtresse : de l'installation au modèle qui répond</h2>
+      <p class="sec-sub">Tout le guide en une liste, dans l'ordre. Chaque case correspond à une section détaillée de cette page.
+      Les cases se cochent et <strong style="color:var(--text)">restent cochées sur cet appareil</strong> — c'est le tableau de bord du projet :
+      on sait toujours où on en est, et ce qu'il reste avant de pouvoir dire « ça marche ».</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="gauge-top"><span class="t">Progression globale</span><span class="v" id="masterTxt">0 / 0 — 0 %</span></div>
+    <div class="prog"><i id="masterFill"></i></div>
+    <p class="small" style="margin-top:10px">Un projet mené dans l'ordre des phases A → I. Les phases G et H supposent la F terminée une première fois.
+    <button class="ghost" id="masterReset" type="button" style="margin-left:8px">Réinitialiser la checklist</button></p>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>A · Environnement <span class="muted" style="font-weight:400">— § Installation</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-a1"><span>Ubuntu 24.04 installé à côté de Windows, <strong>Windows intact</strong> et démarrable</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-a2"><span>ROCm installé ; <code>rocm-smi</code> liste la RX 7800 XT</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-a3"><span>Environnement virtuel créé, <strong>PyTorch ROCm</strong> installé (aucune roue CUDA mélangée)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-a4"><span>Test de vérité vert : <code>torch.cuda.is_available()</code> → <code>True</code>, nom de la carte, produit matriciel BF16 réussi</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-a5"><span>Attention <strong>SDPA</strong> testée sur la carte ; <code>torch.compile</code> activé seulement s'il passe</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-a6"><span>Mise en veille automatique désactivée ; <code>tmux</code> prêt pour les longs runs</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>B · Projet &amp; tokenizer <span class="muted" style="font-weight:400">— § Installation, Données</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-b1"><span>Dépôt du projet créé avec l'arborescence complète (configs, data, tokenizer, scripts, runs, checkpoints, REGISTRE)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-b2"><span>Tokenizer BPE entraîné sur un échantillon représentatif (mêmes proportions que le corpus final)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-b3"><span><strong>Tokens spéciaux réservés</strong> : dialogue, outils, réflexion + réserve libre pour l'avenir</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-b4"><span>Fertilité mesurée : le français ne coûte pas plus de ~1,3× l'anglais en tokens</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-b5"><span><code>tokenizer.json</code> + sa fiche archivés ; copie prévue dans chaque checkpoint — <strong>le tokenizer est figé à partir d'ici</strong></span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>C · Données <span class="muted" style="font-weight:400">— § Données</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-c1"><span>Sources téléchargées, <strong>licences vérifiées et notées</strong> dans le dépôt</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-c2"><span>Nettoyage fait (HTML, trop courts/répétitifs, spam, toxique)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-c3"><span>Déduplication exacte + MinHash faite — <strong>y compris contre le jeu de validation</strong></span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-c4"><span><strong>Jeu de validation figé AVANT tout entraînement</strong>, exclu des corpus, jamais retouché ensuite</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-c5"><span>Corpus tokenisés en fichiers <code>.bin</code> memory-mappés (jamais tout en RAM)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-c6"><span>Mélange des deux temps documenté (large, puis finition haute qualité en fin de run)</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>D · Pré-entraînement <span class="muted" style="font-weight:400">— § Entraînement</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-d1"><span><strong>Test de surapprentissage</strong> sur un seul lot réussi (la perte s'effondre)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-d2"><span><strong>Smoke run</strong> court réussi : perte descendante, VRAM tenue, échantillon généré sain</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-d3"><span>Run lancé sous <code>tmux</code> avec un <strong>fichier de configuration</strong> copié dans <code>runs/</code></span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-d4"><span>Checkpoints complets toutes les ~30 min — et <strong>test de reprise fait exprès</strong> (tuer, relancer avec <code>--resume</code>, courbe continue)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-d5"><span>Vitesse réelle mesurée (tokens/seconde) et estimations du plan recalées</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-d6"><span>Fin de run : <strong>sauvegarde vérifiée avant de fermer</strong> (checkpoint complet, fiche du run à jour)</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>E · Génération &amp; évaluation <span class="muted" style="font-weight:400">— § Export, Évaluation</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-e1"><span><strong>Tests de fumée</strong> passés sur invites fixes (cohérence, pas de boucle, arrêt propre, mode glouton stable)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-e2"><span>Perte de validation finale notée, comparée aux versions précédentes <strong>sur le même jeu figé</strong></span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-e3"><span>Benchmarks <strong>lm-eval-harness</strong> passés (EN + FR) et scores consignés</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-e4"><span><strong>Test manuel réel</strong> fait — c'est lui qui tranche, pas les benchmarks</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-e5"><span><strong>Fiche de version</strong> rédigée (taille, données, durée réelle, scores, exemples bruts — y compris les mauvais)</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>F · Export Orvoko <span class="muted" style="font-weight:400">— § Export</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-f1"><span>GGUF converti <strong>depuis le checkpoint évalué</strong>, tokenizer embarqué, métadonnées de version remplies</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-f2"><span>Quantifications produites et nommées sans ambiguïté (F16, Q8_0, Q4_K_M)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-f3"><span>GGUF <strong>testé dans Orvoko</strong> : chargement, invites fixes, vitesse mesurée</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-f4"><span>Checkpoint source <strong>conservé</strong> et archivé sur le NAS (le GGUF seul ne permet pas de reprendre un entraînement)</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>G · Dialogue &amp; alignement <span class="muted" style="font-weight:400">— § Entraînement</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-g1"><span>Format de dialogue <strong>figé</strong> et identique partout (SFT, évaluation, inférence)</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-g2"><span>SFT fait avec <strong>perte masquée sur les réponses</strong>, réglages doux, quelques heures</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-g3"><span>Taux de réponses bien formées mesuré sur questions fixes</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-g4"><span>DPO fait sur paires de préférences, <strong>avant / après comparés</strong> — version SFT gardée intacte</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-g5"><span>Nouvel export GGUF testé dans Orvoko + fiche mise à jour (nouvelle version au registre)</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>H · Multimodal &amp; outils <span class="muted" style="font-weight:400">— § Multimodal, Outils</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-h1"><span>Vision : connecteur entraîné <strong>cœur gelé</strong>, puis instruction visuelle partielle</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-h2"><span>Vision évaluée sur le jeu d'images figé ; cœur texte d'origine toujours récupérable séparément</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-h3"><span>Son : connecteur entraîné cœur gelé sur LibriSpeech / Common Voice FR</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-h4"><span>Son évalué : taux d'erreur de transcription sur Common Voice FR noté</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-h5"><span>Outils : SFT dédié fait ; <strong>taux d'appels JSON valides</strong> et de bons choix d'outil mesurés sur scénarios écrits à la main</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-h6"><span>Système complet re-versionné au registre après chaque modalité ajoutée</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>I · Évolution continue <span class="muted" style="font-weight:400">— § Évoluer</span></h3>
+      <div class="tasks">
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-i1"><span>Chaque nouvelle version écrite <strong>à côté</strong> de la précédente — jamais d'écrasement</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-i2"><span>Entraînement continu : taux réduit + <strong>5–10 % d'anciennes données rejouées</strong> (anti-oubli), avant / après mesurés</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-i3"><span>Changement de taille : tokenizer, données, code et évaluation réutilisés ; hyperparamètres dérivés par le cadran</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-i4"><span><strong>Registre de versions à jour</strong> : chaque modèle a sa ligne et sa fiche, on sait le reproduire</span></label>
+        <label class="task"><input type="checkbox" class="mtask" data-k="m-i5"><span>Sauvegarde NAS vérifiée (checkpoints jalons + GGUF + fiches) — un disque qui meurt ne tue pas le projet</span></label>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= LIMITES ================= -->
 <section id="limites">
   <div class="sec-head">
@@ -1046,6 +1587,35 @@ footer p{color:var(--muted);font-size:.92rem}
     var next=root.getAttribute('data-theme')==='dark'?'light':'dark';
     root.setAttribute('data-theme',next); save(next);
   });
+})();
+</script>
+<script>
+(function(){
+  var KEY='llm-checks-v1';
+  function load(){ try{return JSON.parse(localStorage.getItem(KEY)||'{}');}catch(e){return {};} }
+  function save(s){ try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){} }
+  var state=load();
+  var boxes=[].slice.call(document.querySelectorAll('input[type="checkbox"][data-k]'));
+  var masters=boxes.filter(function(b){return b.classList.contains('mtask');});
+  var fill=document.getElementById('masterFill'), txt=document.getElementById('masterTxt');
+  function update(){
+    if(!fill||!txt) return;
+    var done=masters.filter(function(b){return b.checked;}).length;
+    var pct=masters.length?Math.round(done*100/masters.length):0;
+    fill.style.width=pct+'%';
+    txt.textContent=done+' / '+masters.length+' — '+pct+' %';
+  }
+  boxes.forEach(function(b){
+    var k=b.getAttribute('data-k');
+    if(state[k]) b.checked=true;
+    b.addEventListener('change',function(){ state[k]=b.checked; save(state); update(); });
+  });
+  update();
+  var rst=document.getElementById('masterReset');
+  if(rst){ rst.addEventListener('click',function(){
+    masters.forEach(function(b){ b.checked=false; state[b.getAttribute('data-k')]=false; });
+    save(state); update();
+  }); }
 })();
 </script>
 </body>
